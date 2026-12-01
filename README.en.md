@@ -51,13 +51,13 @@ Use `--fixture` for a credential-free integration test, not a model score. Local
 ./bench forecasting --store .work/deepseek-20 batch --count 20 --workers 2
 ```
 
-Select a fixed category-stratified sample before reading outcomes; record question hashes, configuration and failed attempts. The dashboard compares the registered sample with the full catalog. Questions are tagged independently by category, prediction phase, and subject. The current catalog has no genuine in-game forecasts; this gap is not scored. See the [question taxonomy](datasets/forecasting/).
+Select a fixed category-stratified sample before reading outcomes; record question hashes, configuration and failed attempts. The dashboard compares the registered sample with the full catalog and distinguishes eligible ratings from raw diagnostics. Questions are tagged independently by category, prediction phase, and subject. The current catalog has no genuine in-game forecasts; this gap is not scored. See the [question taxonomy](datasets/forecasting/).
 
 ## Design choices
 
 - **Authentic questions:** retain the original source, choices, time context, and resolution rule. Outcomes are contributed separately; pending forecasts are not scored.
 - **No offline knowledge base:** the gateway imposes a publication-date cutoff on DeepSeek Search and filters undated or cutoff-day results. Fetch reads content obtained by the current search, not arbitrary live pages.
-- **Optional archive-assisted search:** `--search-provider deepseek-archive` uses DeepSeek for URL discovery and returns only earlier, timestamp-verified Wayback captures, with no live-content fallback. Search discovery and model memory may still bias historical replays.
+- **Optional archive-assisted search:** `--search-provider deepseek-archive` uses DeepSeek for URL discovery and returns only earlier, timestamp-verified Wayback captures, with no live-content fallback. Search discovery and model memory may still bias historical replays. Run `python -m forecasting.archive_coverage .work/deepseek-20` to sample archive availability for existing results without model calls.
 - **Historical clock v1:** virtualize the task process clock and normalize only recognized harness-generated environment date fields at the model gateway, recording changes. Separate old and new protocols. This is not a strong security boundary.
 - **Explicit limitations:** publication dates do not establish historical page versions, and models may remember outcomes. Keep actual submission timestamps and search policies; a replay is not evidence of a genuinely unseen outcome. Retrospective correctness is diagnostic only; confirmed spoilers are explicitly marked and their trajectories preserved.
 - **Objective accuracy:** choose one answer; correct earns 1 and incorrect earns 0, grouped by dataset and question category. Compare results on matching question coverage and evaluation conditions.

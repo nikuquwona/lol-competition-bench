@@ -47,6 +47,11 @@ async def execute(url, path, screenshots=None):
         assert await js("document.querySelectorAll('#phase-chart .dataset').length > 0")
         assert await js("document.querySelectorAll('#subject-chart .dataset').length > 0")
         assert await js("document.documentElement.scrollWidth <= innerWidth")
+        await js("document.querySelector('#score-view').value='diagnostic';document.querySelector('#score-view').dispatchEvent(new Event('change'))")
+        assert await js("document.querySelector('#notice').textContent.includes('Diagnostic view')")
+        assert await js("document.querySelector('#kpis').textContent.includes('Raw diagnostic')")
+        await js("document.querySelector('#score-view').value='eligible';document.querySelector('#score-view').dispatchEvent(new Event('change'))")
+        assert await js("document.querySelector('#kpis').textContent.includes('Eligible scores')")
         if screenshots:
             import base64
             def save(name, data):

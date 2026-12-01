@@ -152,6 +152,7 @@ def collect(root, output, catalog=CATALOG):
         "leaderboard": report["leaderboard"],
         "batch": load(root / "batch.json") if (root / "batch.json").is_file() else None,
         "audit": load(root / "audit.json") if (root / "audit.json").is_file() else None,
+        "archive_coverage": load(root / "archive-coverage.json") if (root / "archive-coverage.json").is_file() else None,
     }
 
 
