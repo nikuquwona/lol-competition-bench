@@ -43,7 +43,7 @@ uv pip install --python .venv/bin/python 'harbor==0.25.0'
 ./bench forecasting dashboard
 ```
 
-使用 `--fixture` 运行免密钥接线测试；fixture 成绩不代表模型能力。默认本地数据保存在 `.work/forecasts`，看板输出 `.work/forecast-dashboard.html`。
+使用 `--fixture` 运行免密钥接线测试；fixture 成绩不代表模型能力。默认本地数据保存在 `.work/forecasts`，看板输出 `.work/forecast-dashboard.html`，含数据集覆盖、题型热力图、赛事预测对照及 ATIF 时间线；完整原生轨迹还可用 `harbor view <run-dir>` 查看。
 
 ## 设计取舍
 
@@ -51,12 +51,12 @@ uv pip install --python .venv/bin/python 'harbor==0.25.0'
 - **不维护离线知识库**：DeepSeek 搜索由 Gateway 强制附加时间限制并过滤无日期或截止日之后的结果。Fetch 仅读取本次搜索获取的正文，不直接打开任意实时网页。
 - **明确时间边界的局限**：发布日期过滤不等于历史网页版本；模型也可能记得赛果。实际提交时间和搜索策略必须保留，不能把回放称作真正未知事件预测。
 - **客观对错评分**：选择一个答案，正确计 1、错误计 0，按数据集和预测类别汇总。同题集、同配置的结果才适合公平比较。
-- **复用 Harbor**：当前保留原生 CLI worker、模型/搜索网关与原始日志；可观察原生事件转为 Harbor ATIF；真正黑盒 harness 的搜索约束仍待接入验收。
+- **复用 Harbor**：使用 Harbor 官方 Codex、Claude Code、Pi、Kimi Code Adapter、MCP 注册和 ATIF 轨迹；只维护时间受限 Search/Fetch 的 MCP SDK 封装。原生联网搜索关闭，模型与搜索凭证只在独立 Gateway。Pi 固定到 Harbor MCP Adapter 兼容的 0.85.1；不受控的厂商搜索暂不纳入。
 
 ## 当前状态
 
-- [官方 Worlds 2026 Crystal Ball 首批题目](datasets/forecasting/worlds-2026-crystal-ball/)：三道二分类真实题目，分离题目与答案。
-- 已实测 Harbor × Codex × DeepSeek Model/Search 完成官方单选题，并生成 ATIF 与结算看板。
+- 32 道题：[Crystal Ball（10）](datasets/forecasting/worlds-2026-crystal-ball/) + [Pick’Ems（22）](datasets/forecasting/worlds-2026-pickems/)，覆盖赛事前预测、阶段晋级及淘汰赛。
+- 四种 Harness 均通过官方 MCP、ATIF 免密钥验收，以及真实 DeepSeek 模型与搜索的端到端预测。
 - 重构前版本存档于 [backup/pre-forecasting-refactor](https://github.com/nikuquwona/lol-competition-bench/tree/backup/pre-forecasting-refactor)。
 
 贡献新题目时，请附原始题面来源、时间边界与明确选项；赛后提交可核实的答案和结算来源。

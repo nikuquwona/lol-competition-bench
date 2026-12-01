@@ -1,0 +1,15 @@
+{
+  "id": "worlds-2026-quarterfinal-gen-lyon",
+  "dataset": "worlds-2026-pickems",
+  "event": "Worlds 2026 quarterfinal: Gen.G Esports vs LYON",
+  "category": "series_winner",
+  "question": "Who will win the Worlds 2026 quarterfinal between Gen.G Esports and LYON?",
+  "options": [
+    "Gen.G Esports",
+    "LYON"
+  ],
+  "as_of": "2026-11-02T00:00:00Z",
+  "cutoff": "2026-11-02T00:00:00Z",
+  "source": "https://lolesports.com/en-AU/lolesports/pickems/115660540725177488",
+  "resolution_rule": "Winner of the official knockout bracket quarterfinal (best of five). Normalized Pick’Ems bracket selection."
+}

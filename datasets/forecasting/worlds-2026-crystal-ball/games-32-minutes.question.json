@@ -1,0 +1,15 @@
+{
+  "id": "worlds-2026-games-32-minutes",
+  "dataset": "worlds-2026-crystal-ball",
+  "event": "2026 League of Legends World Championship",
+  "category": "game_duration",
+  "question": "Over the tournament, will most games end before 32:00 or after 32:00?",
+  "options": [
+    "before",
+    "after"
+  ],
+  "as_of": "2026-10-14T00:00:00Z",
+  "cutoff": "2026-10-14T00:00:00Z",
+  "source": "https://lolesports.com/en-GB/crystalball/115660540725177488/9113244523191308643",
+  "resolution_rule": "Official Crystal Ball top result, normalized to a single answer."
+}

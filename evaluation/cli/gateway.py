@@ -17,7 +17,7 @@ ROUTES = {
     "/v1/responses": "/responses",
 }
 PARAMS = set(
-    "model messages input instructions system tools tool_choice stream stream_options temperature top_p max_tokens max_output_tokens max_completion_tokens reasoning thinking stop stop_sequences text parallel_tool_calls store metadata include prompt_cache_key service_tier truncation context_management output_config".split()
+    "model messages input instructions system tools tool_choice stream stream_options temperature top_p max_tokens max_output_tokens max_completion_tokens reasoning reasoning_effort thinking stop stop_sequences text parallel_tool_calls store metadata include prompt_cache_key service_tier truncation context_management output_config".split()
 )
 REMOTE_TYPES = {
     "input_image",
@@ -40,7 +40,7 @@ MAX_BODY = 4 * 1024 * 1024
 MAX_CALLS = 40
 
 
-def validate(data, model):
+def validate(data, model, *, controlled_search=False):
     if not isinstance(data, dict) or data.get("model") != model or set(data) - PARAMS:
         raise ValueError(
             "model or request field denied: "
@@ -51,9 +51,10 @@ def validate(data, model):
         typ = t.get("type", "function")
         if typ == "namespace":
             return all(tool(x) for x in t.get("tools", []))
-        return typ in ("function", "custom") and (
-            t.get("name") or t.get("function", {}).get("name")
-        )
+        name = t.get("name") or t.get("function", {}).get("name")
+        if controlled_search and isinstance(name, str) and re.sub(r"[_-]", "", name.lower()) in {"websearch", "webfetch", "fetchurl"}:
+            return False
+        return typ in ("function", "custom") and name
 
     if not all(tool(t) for t in data.get("tools", [])):
         raise ValueError("hosted tool denied")
@@ -190,7 +191,7 @@ class Handler(BaseHTTPRequestHandler):
                 body.pop(
                     "client_metadata", None
                 )  # Codex tracing hints have no inference semantics.
-            validate(body, self.server.model)
+            validate(body, self.server.model, controlled_search=getattr(self.server, "search_session", None) is not None)
             with self.server.lock:
                 if self.server.remaining <= 0:
                     return self.send_error(429)
@@ -198,6 +199,11 @@ class Handler(BaseHTTPRequestHandler):
         except (ValueError, TypeError, AttributeError, RecursionError) as e:
             if self.server.fixture:
                 print("Denied:", str(e)[:100], flush=True)
+            if getattr(self.server, "search_session", None) is not None:
+                denied = self.server.wire.start("policy", url, self.server.model, b"")
+                denied.head(403, "text/plain")
+                denied.append(str(e)[:200].encode())
+                denied.finish()
             return self.send_error(403, str(e)[:100])
         print(
             json.dumps({"route": url, "model": self.server.model, "stage": "accepted"}),

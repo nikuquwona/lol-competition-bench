@@ -58,10 +58,39 @@ def respond(handler, url, body):
         )
         for m in body.get("messages", body.get("input", []))
     )
+    call = "bench_fixture_call"
+    namespace = None
     try:
-        name, args = ("unused", {}) if finished else command_for(
-            body.get("tools", []), os.environ.get("BENCH_FIXTURE_COMMAND", COMMAND)
-        )
+        if os.environ.get("BENCH_FIXTURE_MCP") == "1":
+            history = json.dumps(body.get("messages", body.get("input", [])))
+            if "bench_fixture_call" in history:
+                finished, name, args = True, "unused", {}
+            elif "bench_fixture_search_call" in history:
+                finished = False
+                name, args = command_for(
+                    body.get("tools", []), os.environ.get("BENCH_FIXTURE_COMMAND", COMMAND)
+                )
+            else:
+                finished = False
+                call = "bench_fixture_search_call"
+                names = [t.get("name") or t.get("function", {}).get("name") for t in body.get("tools", [])]
+                name = next((n for n in names if n and n.endswith("__search") and "benchmark_search" in n), None)
+                if name is None:
+                    for tool in body.get("tools", []):
+                        if tool.get("type") == "namespace" and "benchmark_search" in tool.get("name", ""):
+                            if any(t.get("name") == "search" for t in tool.get("tools", [])):
+                                name, namespace = "search", tool["name"]
+                                break
+                args = {"query": "fixture historical evidence"}
+                if name is None and "mcp__benchmark_search" in names:
+                    name = "mcp__benchmark_search"
+                    args = {"tool": "search", "args": args}
+                if name is None:
+                    raise ValueError("Official MCP search tool was not registered")
+        else:
+            name, args = ("unused", {}) if finished else command_for(
+                body.get("tools", []), os.environ.get("BENCH_FIXTURE_COMMAND", COMMAND)
+            )
     except ValueError as exc:
         print(str(exc), flush=True)
         return handler.send_error(422)
@@ -76,7 +105,6 @@ def respond(handler, url, body):
         prefix = f"event: {event}\n" if event else ""
         handler.wfile.write((prefix + "data: " + json.dumps(obj) + "\n\n").encode())
 
-    call = "bench_fixture_call"
     if url.endswith("/messages"):
         block = (
             {"type": "text", "text": FINAL}
@@ -133,13 +161,15 @@ def respond(handler, url, body):
             if finished
             else {
                 "type": "function_call",
-                "id": "fc_bench",
+                "id": "fc_" + call,
                 "call_id": call,
                 "name": name,
                 "arguments": json.dumps(args),
                 "status": "completed",
             }
         )
+        if namespace and not finished:
+            item["namespace"] = namespace
         response = dict(
             id="resp_bench",
             object="response",

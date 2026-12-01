@@ -1,0 +1,15 @@
+{
+  "id": "worlds-2026-swiss-bilibili-gaming",
+  "dataset": "worlds-2026-pickems",
+  "event": "2026 League of Legends World Championship",
+  "category": "stage_qualification",
+  "question": "Will Bilibili Gaming advance from the Swiss Stage to the Knockout Stage?",
+  "options": [
+    "yes",
+    "no"
+  ],
+  "as_of": "2026-10-22T00:00:00Z",
+  "cutoff": "2026-10-22T00:00:00Z",
+  "source": "https://lolesports.com/en-AU/lolesports/pickems/115660540725177488",
+  "resolution_rule": "One binary selection from the official Swiss Pick’Ems field of 16; settle by the official Advances list."
+}

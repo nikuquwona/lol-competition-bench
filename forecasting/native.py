@@ -1,0 +1,152 @@
+"""Harbor's installed adapters with an isolated task-local MCP and model relay."""
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import tempfile
+
+from forecasting.core import compile_task
+from evaluation.cli.search import CREDENTIALS
+
+ROOT = Path(__file__).resolve().parents[1]
+
+# Explicit native capability/versions; opaque vendor search is not a controlled track.
+AGENTS = {
+    "codex": ("codex", "@openai/codex", "0.167.0", "openai", "OPENAI_API_KEY"),
+    "claude": ("claude-code", "@anthropic-ai/claude-code", "2.1.319", "anthropic", "ANTHROPIC_API_KEY"),
+    "pi": ("pi", "@earendil-works/pi-coding-agent", "0.85.1", "openai", "OPENAI_API_KEY"),
+    "kimi": ("kimi-code", "@moonshot-ai/kimi-code", "2.5.2", "openai", "KIMI_MODEL_API_KEY"),
+}
+
+PREINSTALLED_ADAPTERS = {
+    "pi": "forecasting.preinstalled:PreinstalledPi",
+    "kimi": "forecasting.preinstalled:PreinstalledKimi",
+}
+
+ENTRYPOINT = """#!/bin/sh
+set -eu
+socat TCP4-LISTEN:8787,bind=127.0.0.1,reuseaddr,fork UNIX-CONNECT:/relay/inference &
+exec "$@"
+"""
+
+GATEWAY_BOOT = """import json, os, sys
+from pathlib import Path
+secrets = Path('/run/bench-secrets')
+for name in secrets.iterdir():
+    os.environ[name.name] = name.read_text()
+os.execv(sys.executable, [sys.executable, '/opt/gateway.py', *sys.argv[1:]])
+"""
+
+
+def prepare(q, root, harness, model, provider, mode):
+    task = root / q["id"]
+    compile_task(q, task)
+    env = task / "environment"
+    agent, package, version, _, _ = AGENTS[harness]
+    (env / "Dockerfile").write_text(
+        "FROM node:24-bookworm-slim\n"
+        "RUN apt-get update && apt-get install -y --no-install-recommends python3 python3-venv socat curl git ripgrep tmux asciinema sudo && rm -rf /var/lib/apt/lists/*\n"
+        f"RUN npm install -g {package}@{version}\n"
+        + ("RUN npm install --prefix /tmp/harbor-pi-mcp-adapter --ignore-scripts pi-mcp-adapter@2.34.0\n" if harness == "pi" else "")
+        + "RUN python3 -m venv /opt/bench-mcp && /opt/bench-mcp/bin/pip install --no-cache-dir mcp==1.26.0\n"
+        "RUN useradd --create-home --shell /bin/bash agent && mkdir -p /app /opt/bench && chown agent:agent /app\n"
+        "COPY mcp_bridge.py /opt/bench/mcp_bridge.py\n"
+        "COPY relay.sh /opt/bench/relay.sh\n"
+        "RUN chmod +x /opt/bench/relay.sh\n"
+        "WORKDIR /app\n"
+        "COPY snapshot.json /app/snapshot.json\n"
+        'ENTRYPOINT ["/opt/bench/relay.sh"]\n'
+    )
+    shutil.copyfile(ROOT / "forecasting/mcp_bridge.py", env / "mcp_bridge.py")
+    (env / "relay.sh").write_text(ENTRYPOINT)
+    gateway = env / "gateway"
+    gateway.mkdir()
+    for name in ("gateway.py", "fixture.py", "wire.py", "search.py"):
+        shutil.copyfile(ROOT / "evaluation/cli" / name, gateway / name)
+    (gateway / "boot.py").write_text(GATEWAY_BOOT)
+    (gateway / "Dockerfile").write_text("FROM python:3.12-slim\nCOPY . /opt/\nENTRYPOINT [\"python\",\"-u\",\"/opt/boot.py\"]\n")
+    # Main has only loopback, gateway is the only service with upstream networking.
+    # The credentials and private journal are never mounted into main.
+    service = {
+        "services": {
+            "main": {"network_mode": "none", "volumes": ["relay:/relay:ro"], "depends_on": ["gateway"]},
+            "gateway": {
+                "build": {"context": "./gateway"},
+                "network_mode": "none" if mode == "fixture" else "bridge",
+                "command": [model, mode, provider, q["as_of"]],
+                "volumes": ["relay:/relay", "${BENCH_SECRETS_DIR}:/run/bench-secrets:ro", "${BENCH_WIRE_DIR}:/private-wire"],
+            },
+        },
+        "volumes": {"relay": {}},
+    }
+    if mode == "fixture":
+        import shlex
+        answer = json.dumps({"answer": q["options"][0]})
+        service["services"]["gateway"]["environment"] = {
+            "BENCH_FIXTURE_MCP": "1",
+            "BENCH_FIXTURE_COMMAND": "printf %s " + shlex.quote(answer) + " > /app/prediction.json"
+        }
+    (env / "docker-compose.yaml").write_text(json.dumps(service, ensure_ascii=False, indent=2))
+    return task
+
+
+def native_run(q, jobs, harness, model, provider, mode):
+    agent, _, version, model_namespace, dummy_key = AGENTS[harness]
+    wire = jobs / "gateway"
+    wire.mkdir(mode=0o700)
+    with tempfile.TemporaryDirectory(prefix="lolbench-native-") as tmp:
+        tmp = Path(tmp)
+        secrets = tmp / "secrets"
+        secrets.mkdir(mode=0o700)
+        if mode != "fixture":
+            for name in {"DEEPSEEK_API_KEY", CREDENTIALS[provider]}:
+                path = secrets / name
+                path.write_text(os.environ[name])
+                path.chmod(0o600)
+        task = prepare(q, tmp, harness, model, provider, mode)
+        shutil.copytree(task, jobs / "task-spec")
+        env = {k: v for k, v in os.environ.items() if k not in {"DEEPSEEK_API_KEY", *CREDENTIALS.values()}}
+        env.update(BENCH_SECRETS_DIR=str(secrets), BENCH_WIRE_DIR=str(wire), PYTHONPATH=str(ROOT))
+        # A placeholder satisfies CLI auth setup without supplying any real key.
+        env[dummy_key] = "bench-isolated"
+        base = "http://127.0.0.1:8787" + ("" if harness == "claude" else "/v1")
+        command = [
+            "harbor", "run", "-p", str(task), "-a", PREINSTALLED_ADAPTERS.get(harness, agent),
+            "-m", f"{model_namespace}/{model}", "--ak", f"version={version}",
+            "--ak", f"base_url={base}", "--ak", "disable_web_search=true",
+            "--ae", f"{dummy_key}=bench-isolated", "--disable-verification",
+            "--agent-timeout-multiplier", "2", "--jobs-dir", str(jobs),
+        ]
+        if harness == "pi":
+            command += ["--ak", "model_api=openai-completions"]
+        subprocess.run(command, env=env, cwd=ROOT, check=True)
+    trajectories = list(jobs.rglob("trajectory.json"))
+    predictions = list(jobs.rglob("artifacts/app/prediction.json"))
+    if len(trajectories) != 1 or len(predictions) != 1:
+        raise ValueError(f"Official Harbor adapter did not return a prediction and ATIF; inspect {jobs}")
+    trial_result = trajectories[0].parent.parent / "result.json"
+    if not trial_result.is_file() or json.loads(trial_result.read_text()).get("exception_info") is not None:
+        raise ValueError("Harbor trial failed")
+    from harbor.models.trajectories import Trajectory
+    result = Trajectory.model_validate_json(trajectories[0].read_text())
+    if result.agent.name != agent or result.agent.version != version:
+        raise ValueError("Unexpected official agent identity or version")
+    if not (wire / "model-context.jsonl").is_file():
+        raise ValueError("Gateway did not record model requests")
+    events = [json.loads(line) for line in (wire / "model-context.jsonl").read_text().splitlines()]
+    model_calls = {e["call_id"] for e in events
+                   if e.get("type") == "request"
+                   and e.get("provider") in ("deepseek", "fixture")
+                   and e.get("route") not in ("/bench/search", "/bench/fetch")}
+    if not any(e.get("type") == "response" and e.get("call_id") in model_calls
+               and e.get("status") == 200 for e in events):
+        raise ValueError("No successful model inference captured")
+    if mode == "fixture" and not any(e.get("route") == "/bench/search" for e in events):
+        raise ValueError("Fixture did not exercise the registered MCP search tool")
+    return predictions[0], {
+        "harness_version": result.agent.version,
+        "harbor_adapter": agent,
+        "harbor_version": "0.25.0",
+        "search_transport": "mcp-stdio",
+    }

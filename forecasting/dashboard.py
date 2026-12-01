@@ -1,58 +1,142 @@
-"""Generate a local, static overview linking each case to its recorded artifacts."""
-import html
+"""Build a self-contained, interactive local dashboard from question and run records."""
+import base64
 import json
-from pathlib import Path
 import os
+from datetime import datetime
+from pathlib import Path
+from urllib.parse import quote
 
 from forecasting.cli import aggregate
-from forecasting.core import load
-from evaluation.traces import render_events
+from forecasting.core import load, question, settle
+
+CATALOG = Path(__file__).resolve().parents[1] / "datasets/forecasting"
+TEMPLATE = Path(__file__).with_name("dashboard.html")
 
 
-def esc(value):
-    return html.escape(str(value))
+def relative_link(path, output):
+    return quote(Path(os.path.relpath(path, output.parent)).as_posix(), safe="/.:-_")
+
+
+def safe_json(value):
+    # The JSON is embedded in a script element; page contents and prompts are untrusted text.
+    return json.dumps(value, ensure_ascii=False, separators=(",", ":")).replace(
+        "<", "\\u003c"
+    ).replace(">", "\\u003e").replace("&", "\\u0026")
+
+
+def body(row):
+    try:
+        return json.loads(base64.b64decode(row["body_b64"]).decode())
+    except (ValueError, KeyError, TypeError, UnicodeError):
+        return None
+
+
+def run_details(directory, output):
+    details = {"links": {}, "searches": [], "steps": [], "metrics": {}, "duration": None}
+    if not directory.is_dir():
+        return details
+    trajectories = sorted(directory.rglob("trajectory.json"))
+    if trajectories:
+        trajectory = load(trajectories[0])
+        details["links"]["ATIF trajectory"] = relative_link(trajectories[0], output)
+        details["metrics"] = trajectory.get("final_metrics") or {}
+        details["atif"] = {"schema_version": trajectory.get("schema_version"),
+                           "session_id": trajectory.get("session_id"),
+                           "agent": trajectory.get("agent")}
+        details["steps"] = [
+            {k: step[k] for k in ("step_id", "timestamp", "source", "model_name", "message", "reasoning_content", "reasoning_effort", "llm_call_count", "tool_calls", "observation", "metrics") if k in step}
+            for step in trajectory.get("steps", [])
+        ]
+    journals = sorted(directory.rglob("model-context.jsonl"))
+    if journals:
+        details["links"]["Gateway journal"] = relative_link(journals[0], output)
+        calls = {}
+        model_calls = 0
+        with journals[0].open(errors="replace") as stream:
+            for line in stream:
+                try:
+                    row = json.loads(line)
+                except ValueError:
+                    continue
+                if row.get("type") == "request":
+                    route = row.get("route", "")
+                    if route in ("/bench/search", "/bench/fetch"):
+                        calls[row["call_id"]] = {"route": route.rsplit("/", 1)[-1], "request": body(row), "timestamp": row.get("timestamp")}
+                    elif row.get("provider") != "policy":
+                        model_calls += 1
+                elif row.get("type") == "response" and row.get("call_id") in calls:
+                    item = calls[row["call_id"]]
+                    item["status"] = row.get("status")
+                    result = body(row)
+                    if isinstance(result, dict):
+                        # Show actual evidence metadata and snippets, not all cached document bodies.
+                        item["results"] = [{k: v.get(k) for k in ("title", "url", "date", "snippet")} for v in result.get("results", []) if isinstance(v, dict)]
+                        if isinstance(result.get("document"), dict):
+                            item["document"] = {k: result["document"].get(k) for k in ("title", "url", "date", "snippet")}
+                        item["as_of"] = result.get("as_of")
+        details["searches"] = list(calls.values())
+        details["model_calls"] = model_calls
+    for filename in ("cli-events.log", "instruction.md"):
+        files = sorted(directory.rglob(filename))
+        if files:
+            details["links"][filename] = relative_link(files[0], output)
+    for p in sorted(directory.glob("*/result.json")):
+        data = load(p)
+        try:
+            start = datetime.fromisoformat(data["started_at"])
+            finish = datetime.fromisoformat(data["finished_at"])
+            details["duration"] = max(0, round((finish - start).total_seconds(), 1))
+            break
+        except (KeyError, TypeError, ValueError):
+            continue
+    return details
+
+
+def collect(root, output, catalog=CATALOG):
+    catalog_questions = {}
+    if catalog.is_dir():
+        for path in sorted(catalog.rglob("*.question.json")):
+            q = question(load(path))
+            outcome_path = path.with_name(path.name.replace(".question.json", ".outcome.json"))
+            outcome = settle(q, load(outcome_path)) if outcome_path.is_file() else None
+            catalog_questions[q["id"]] = {"question": q, "outcome": outcome, "imported": False}
+    local = {}
+    for path in sorted(root.glob("*/question.json")):
+        q = question(load(path))
+        outcome_path = path.parent / "outcome.json"
+        outcome = settle(q, load(outcome_path)) if outcome_path.exists() else None
+        catalog_questions[q["id"]] = {"question": q, "outcome": outcome, "imported": True}
+        local[q["id"]] = path.parent
+    report = aggregate(root)
+    rows = []
+    for row in report["cases"]:
+        directory = None
+        if row.get("run"):
+            candidate = (local[row["question_id"]] / row["run"]).resolve()
+            if candidate.is_relative_to(local[row["question_id"]].resolve()):
+                directory = candidate
+        rows.append({**row, "details": run_details(directory, output) if directory else {}})
+    attempts = []
+    for qid, case in local.items():
+        submitted = {r.get("run") for r in rows if r["question_id"] == qid}
+        for file in sorted((case / "runs").glob("*/attempt.json")):
+            data = load(file)
+            rel = file.parent.relative_to(case).as_posix()
+            if rel in submitted:
+                continue
+            results = list(file.parent.glob("*/*/result.json"))
+            failed = any(load(p).get("exception_info") for p in results)
+            attempts.append({"question_id": qid, "configuration": {k: data.get(k) for k in ("model", "harness", "search_provider", "mode")}, "status": "failed" if failed else "no submission", "started_at": data.get("started_at"), "run": rel})
+    return {
+        "questions": sorted(catalog_questions.values(), key=lambda r: (r["question"]["as_of"], r["question"]["id"])),
+        "rows": rows,
+        "attempts": attempts,
+        "generated_at": datetime.now().astimezone().isoformat(),
+        "leaderboard": report["leaderboard"],
+    }
 
 
 def render(root, output):
-    report = aggregate(root)
-    parts = ['<!doctype html><html lang="en"><meta charset="utf-8"><title>Agent Forecasts</title>',
-             '<style>body{font:15px system-ui;max-width:1150px;margin:32px auto;padding:0 20px;color:#243348;background:#f6f8fb}h1,h2{color:#15243b}table{border-collapse:collapse;width:100%;background:white}td,th{padding:10px;border-bottom:1px solid #dae0e9;text-align:left}article{background:white;padding:18px;margin:12px 0;border-radius:10px}pre{white-space:pre-wrap;overflow-wrap:anywhere}a{color:#315ab6}small{color:#52677b}</style>',
-             '<h1>Agent Forecasts</h1><p>Model + harness · search provider · dataset · category</p>',
-             '<h2>Results by dimension</h2><p>Descriptive scores; compare agents on identical question coverage. Fixture runs are not model results.</p>',
-             '<table><tr><th>Configuration</th><th>Dimension</th><th>Submitted / scored</th><th>Accuracy</th></tr>']
-    for g in report["leaderboard"]:
-        c = g["configuration"]
-        name = " / ".join(str(c.get(k, "?")) for k in ("model", "harness", "search_provider", "mode"))
-        reward = "Pending" if g["mean_reward"] is None else f'{g["mean_reward"]:.4f}'
-        parts.append(f'<tr><td>{esc(name)}</td><td>{esc(g["dimension"])}: {esc(g["value"])}</td><td>{g["submitted"]} / {g["settled"]}</td><td>{reward}</td></tr>')
-    parts.append('</table><h2>Events and cases</h2>')
-    by_question = {}
-    for row in report["cases"]:
-        by_question.setdefault(row["question_id"], []).append(row)
-    for path in sorted(root.glob("*/question.json")):
-        q = load(path)
-        parts.append(f'<article><small>{esc(q["event"])} · {esc(q["category"])} · {esc(q["as_of"])}</small><h3>{esc(q["question"])}</h3>')
-        outcome = path.parent / "outcome.json"
-        parts.append(f'<p>Outcome: {esc(load(outcome)["answer"] if outcome.exists() else "Pending")}</p>')
-        for row in by_question.get(q["id"], []):
-            c = row["configuration"]
-            parts.append(f'<details><summary>{esc(c.get("model"))} / {esc(c.get("harness"))} / {esc(c.get("search_provider"))} · {esc(row["reward"])}</summary><pre>{esc(json.dumps(row["prediction"], indent=2))}</pre>')
-            run = row.get("run")
-            if run:
-                directory = (path.parent / run).resolve()
-                if directory.is_relative_to(path.parent.resolve()):
-                    for filename in ("trajectory.json", "cli-events.log", "model-context.jsonl"):
-                        for artifact in directory.rglob(filename):
-                            href = Path(os.path.relpath(artifact, output.parent)).as_posix()
-                            parts.append(f'<p><a href="{esc(href)}">{esc(filename)}</a></p>')
-                            if filename == "cli-events.log":
-                                sections, counts, usage = render_events(artifact)
-                                parts.append(f'<details><summary>Observed trajectory · {esc(counts)} · {esc(usage)}</summary>')
-                                for label, content in sections:
-                                    parts.append(f'<h4>{esc(label)}</h4><pre>{esc(content if isinstance(content, str) else json.dumps(content, ensure_ascii=False, indent=2))}</pre>')
-                                parts.append('</details>')
-            parts.append('</details>')
-        parts.append('</article>')
-    parts.append('</html>')
+    payload = collect(root, output)
     output.parent.mkdir(parents=True, exist_ok=True)
-    output.write_text("\n".join(parts))
+    output.write_text(TEMPLATE.read_text().replace("/*__BENCH_DATA__*/", safe_json(payload)))

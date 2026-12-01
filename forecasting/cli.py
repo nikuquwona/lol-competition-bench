@@ -3,12 +3,12 @@ import argparse
 import json
 import os
 import shutil
-import subprocess
 from datetime import datetime, timezone
 from pathlib import Path
 
 from forecasting.core import compile_task, load, question, record_prediction, score, settle, write_once, ID
 from evaluation.cli.search import PROVIDERS, CREDENTIALS
+from forecasting.native import AGENTS, native_run
 
 
 def now():
@@ -63,7 +63,7 @@ def main():
         else:
             s.add_argument("--entrant", required=True)
             s.add_argument("--model", default="deepseek-v4-pro")
-            s.add_argument("--harness", choices=["codex", "claude", "pi", "kimi"], default="codex")
+            s.add_argument("--harness", choices=sorted(AGENTS), default="codex")
             s.add_argument("--search-provider", choices=sorted(CREDENTIALS), default="deepseek")
             s.add_argument("--fixture", action="store_true")
     sub.add_parser("report")
@@ -111,23 +111,10 @@ def main():
     jobs = case / "runs" / a.entrant
     jobs.mkdir(parents=True, exist_ok=False)
     write_once(jobs / "attempt.json", {"status": "started", "started_at": now(), "model": a.model, "harness": a.harness, "search_provider": provider, "mode": mode})
-    env = {**os.environ, "PYTHONPATH": str(Path(__file__).resolve().parents[1]), "BENCH_CLI": a.harness, "BENCH_MODEL": a.model,
-           "BENCH_MODE": mode, "BENCH_SEARCH_PROVIDER": provider}
-    subprocess.run(["harbor", "run", "-p", str(case / "task"),
-                    "-a", "evaluation.cli.agent:CompetitionCLI", "--disable-verification",
-                    "--agent-timeout-multiplier", "2", "--jobs-dir", str(jobs)], env=env, check=True)
-    forecasts = list(jobs.rglob("artifacts/app/prediction.json"))
-    runtimes = list(jobs.rglob("cli-run.json"))
-    if len(forecasts) != 1 or len(runtimes) != 1:
-        raise ValueError(f"Harbor did not return one valid submission; inspect {jobs}")
-    pred, = forecasts
-    run, = runtimes
-    runtime = load(run)
-    if (runtime["cli"], runtime["requested_model"], runtime["mode"], runtime["search_provider"]) != (a.harness, a.model, mode, provider):
-        raise ValueError("Runtime configuration mismatch")
+    pred, adapter = native_run(q, jobs, a.harness, a.model, provider, mode)
     config = {"model": a.model, "model_provider": "deepseek", "harness": a.harness,
-              "harness_version": runtime["version"], "search_provider": provider,
-              "search_policy": PROVIDERS[provider], "mode": mode}
+              "search_provider": provider, "search_policy": PROVIDERS[provider], "mode": mode,
+              **adapter}
     receipt_data = record_prediction(q, pred, config, now())
     receipt_data["run"] = str(jobs.relative_to(case))
     write_once(receipt, receipt_data)

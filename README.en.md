@@ -43,7 +43,7 @@ uv pip install --python .venv/bin/python 'harbor==0.25.0'
 ./bench forecasting dashboard
 ```
 
-Use `--fixture` for a credential-free integration test, not a model score. Local records live in `.work/forecasts`; the dashboard is written to `.work/forecast-dashboard.html`.
+Use `--fixture` for a credential-free integration test, not a model score. Local records live in `.work/forecasts`; the dashboard is written to `.work/forecast-dashboard.html` with dataset coverage, category heatmaps, event comparisons, and an interactive ATIF timeline. Open full native trajectories with `harbor view <run-dir>`.
 
 ## Design choices
 
@@ -51,12 +51,12 @@ Use `--fixture` for a credential-free integration test, not a model score. Local
 - **No offline knowledge base:** the gateway imposes a publication-date cutoff on DeepSeek Search and filters undated or cutoff-day results. Fetch reads content obtained by the current search, not arbitrary live pages.
 - **Explicit limitations:** publication dates do not establish historical page versions, and models may remember outcomes. Keep actual submission timestamps and search policies; a replay is not evidence of a genuinely unseen outcome.
 - **Objective accuracy:** choose one answer; correct earns 1 and incorrect earns 0, grouped by dataset and question category. Compare results on matching question coverage and evaluation conditions.
-- **Reuse Harbor:** retain native CLI workers, model/search gateways, and native logs. Observed native events are converted to Harbor ATIF; search-boundary validation for black-box harnesses remains to be integrated.
+- **Reuse Harbor:** use its official Codex, Claude Code, Pi, and Kimi Code adapters, MCP registration and ATIF trajectories. Maintain only a small MCP SDK wrapper over the time-bounded search gateway. Native web search is disabled; credentials stay in a separate gateway. Pi is pinned to Harbor’s MCP-compatible version 0.85.1. Uncontrolled vendor search is excluded.
 
 ## Current status
 
-- [Worlds 2026 Crystal Ball pilot](datasets/forecasting/worlds-2026-crystal-ball/): three authentic binary questions with separate outcomes.
-- Verified end-to-end Harbor × Codex × DeepSeek Model/Search on an official single-choice question, with ATIF and a settled dashboard.
+- 32 questions: [Crystal Ball (10)](datasets/forecasting/worlds-2026-crystal-ball/) + [Pick’Ems (22)](datasets/forecasting/worlds-2026-pickems/), spanning pre-tournament, stage qualification, and knockout predictions.
+- All four harnesses passed official MCP and ATIF fixture checks and real DeepSeek model/search forecasting runs.
 - The pre-refactor version is archived on [backup/pre-forecasting-refactor](https://github.com/nikuquwona/lol-competition-bench/tree/backup/pre-forecasting-refactor).
 
 Contribute questions with original sources, explicit time boundaries, and answer choices; contribute verifiable outcomes and resolution sources after the event.

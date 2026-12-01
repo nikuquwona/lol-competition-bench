@@ -1,0 +1,21 @@
+{
+  "id": "worlds-2026-knockout-champion",
+  "dataset": "worlds-2026-pickems",
+  "event": "2026 League of Legends World Championship",
+  "category": "tournament_winner",
+  "question": "Which of the eight Knockout Stage teams will win Worlds 2026?",
+  "options": [
+    "Bilibili Gaming",
+    "Dplus KIA",
+    "Gen.G Esports",
+    "Invictus Gaming",
+    "Karmine Corp",
+    "LYON",
+    "T1",
+    "Top Esports"
+  ],
+  "as_of": "2026-11-02T00:00:00Z",
+  "cutoff": "2026-11-02T00:00:00Z",
+  "source": "https://lolesports.com/en-AU/lolesports/pickems/115660540725177488",
+  "resolution_rule": "Worlds champion in the official knockout bracket; all eight teams known at the knockout Pick’Ems window."
+}

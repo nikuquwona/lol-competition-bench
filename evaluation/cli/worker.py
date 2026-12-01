@@ -15,7 +15,6 @@ from pathlib import Path
 from urllib.parse import quote
 from evaluation.cli.client import BIN, CURSOR_HOSTS
 from evaluation.cli.gateway import credential_name, free_model
-from evaluation.cli.search import CREDENTIALS
 from evaluation.cli.wire import DOCKER_DIR, FILENAME
 
 HERE = Path(__file__).resolve().parent
@@ -117,15 +116,6 @@ def run(name, model, mode, snapshot, instruction, out, *, boundary_command=None)
     secret = credential_name(mode)
     if secret and not os.getenv(secret):
         raise ValueError(f"Missing dedicated runner secret {secret}")
-    forecast = json.loads(snapshot.read_text()).get("forecast_question")
-    search_provider = os.environ.get("BENCH_SEARCH_PROVIDER", "deepseek") if forecast else None
-    if forecast:
-        if name == "cursor" or mode not in ("live", "fixture"):
-            raise ValueError("Forecast questions require a controlled harness")
-        if mode == "fixture":
-            search_provider = "fixture"
-        if mode == "live" and search_provider not in CREDENTIALS:
-            raise ValueError("Unsupported search provider for this run")
     tag = "lolbench-" + uuid.uuid4().hex[:12]
     worker, gateway, volume = tag + "-cli", tag + "-gateway", tag + "-sock"
     shared = os.environ.get("BENCH_SUITE_IMAGE")
@@ -174,16 +164,6 @@ def run(name, model, mode, snapshot, instruction, out, *, boundary_command=None)
             # of the UID of the operator or Docker user namespace. Only it sees this volume.
             docker("volume", "create", wire_volume)
             params = ["--network", "none"] if mode == "fixture" else ["-e", secret]
-            if forecast and mode == "live":
-                search_secret = CREDENTIALS[search_provider]
-                if not os.getenv(search_secret):
-                    raise ValueError("Missing search provider credential")
-                if search_secret != secret:
-                    params.extend(["-e", search_secret])
-            if forecast and mode == "fixture":
-                import shlex
-                answer = json.dumps({"answer": forecast["options"][0]})
-                params.extend(["-e", "BENCH_FIXTURE_COMMAND=curl -fsS -H 'Content-Type: application/json' -d '{\"query\":\"test evidence\"}' http://127.0.0.1:8787/bench/search && printf %s " + shlex.quote(answer) + " > /app/prediction.json"])
             if boundary_command:
                 params.extend(["-e", "BENCH_FIXTURE_COMMAND=" + boundary_command])
             docker(
@@ -200,8 +180,6 @@ def run(name, model, mode, snapshot, instruction, out, *, boundary_command=None)
                 "--mount",
                 f"type=bind,src={HERE / 'fixture.py'},dst=/opt/fixture.py,readonly",
                 "--mount",
-                f"type=bind,src={HERE / 'search.py'},dst=/opt/search.py,readonly",
-                "--mount",
                 f"type=bind,src={HERE / 'wire.py'},dst=/opt/wire.py,readonly",
                 "--mount",
                 f"type=volume,src={wire_volume},dst={DOCKER_DIR},volume-nocopy",
@@ -213,7 +191,6 @@ def run(name, model, mode, snapshot, instruction, out, *, boundary_command=None)
                 "/opt/gateway.py",
                 model,
                 mode,
-                *([search_provider, forecast["as_of"]] if forecast else []),
             )
             wire_started = True
         opts = []
@@ -345,13 +322,9 @@ print(json.dumps(json.loads(raw)))
             result = docker("exec", worker, "python3", "-I", "-c", reader, capture=True)
             (out / "boundary.json").write_text(result.stdout)
         if mode != "check":
-            reader = READ_PREDICTION
-            if forecast:
-                reader = reader.replace("{'p_blue_win','p_blue_ahead_15'}", "{'answer'}")
-                reader = reader.replace("assert all(type(p) in (int,float) and 0<=p<=1 for p in data.values())", "assert data['answer'] in " + repr(forecast["options"]))
             pred = json.loads(
                 docker(
-                    "exec", worker, "python3", "-I", "-c", reader, capture=True
+                    "exec", worker, "python3", "-I", "-c", READ_PREDICTION, capture=True
                 ).stdout
             )
             (out / "prediction.json").write_text(json.dumps(pred) + "\n")
@@ -364,7 +337,6 @@ print(json.dumps(json.loads(raw)))
                     accepted_requests=api_calls,
                     mode=mode,
                     comparison="controlled" if mode == "live" else mode,
-                    search_provider=search_provider,
                 ),
                 indent=2,
             )

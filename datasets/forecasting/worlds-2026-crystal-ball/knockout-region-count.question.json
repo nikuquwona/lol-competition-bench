@@ -1,0 +1,19 @@
+{
+  "id": "worlds-2026-knockout-region-count",
+  "dataset": "worlds-2026-crystal-ball",
+  "event": "2026 League of Legends World Championship",
+  "category": "region_performance",
+  "question": "From how many distinct regions will the eight knockout qualifiers come?",
+  "options": [
+    "1",
+    "2",
+    "3",
+    "4",
+    "5",
+    "6"
+  ],
+  "as_of": "2026-10-14T00:00:00Z",
+  "cutoff": "2026-10-14T00:00:00Z",
+  "source": "https://lolesports.com/en-GB/crystalball/115660540725177488/9113244523191308643",
+  "resolution_rule": "Official Crystal Ball top result, normalized to a single answer."
+}

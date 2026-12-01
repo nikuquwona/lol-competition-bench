@@ -1,7 +1,6 @@
 """Harbor host adapter. Only the cut-off snapshot and task instruction cross into the CLI worker."""
 
 import asyncio
-import json
 import os
 import shutil
 import signal
@@ -69,18 +68,9 @@ class CompetitionCLI(BaseAgent):
                     target = self.logs_dir / FILENAME
                     create_private_file(target)
                     shutil.copyfile(wire, target)
-            runtime_path = root / "out/run.json"
-            self.logs_dir.joinpath("cli-run.json").write_bytes(runtime_path.read_bytes())
-            if json.loads((root / "snapshot.json").read_text()).get("forecast_question"):
-                from forecasting.trajectory import write_atif
-                try:
-                    write_atif(self.logs_dir / "cli-events.log", instruction,
-                               json.loads(runtime_path.read_text()),
-                               str(self.session_id or self.logs_dir.name),
-                               self.logs_dir / "trajectory.json")
-                except Exception as exc:
-                    # Raw logs are authoritative, and a conversion failure must not erase a prediction.
-                    (self.logs_dir / "trajectory-error.txt").write_text(type(exc).__name__ + "\n")
+            self.logs_dir.joinpath("cli-run.json").write_bytes(
+                (root / "out/run.json").read_bytes()
+            )
             await environment.upload_file(
                 root / "out/prediction.json", "/app/prediction.json"
             )

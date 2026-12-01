@@ -60,6 +60,15 @@ def write_once(path, data):
         f.write("\n")
 
 
+MCP_CONFIG = """
+[[environment.mcp_servers]]
+name = "benchmark_search"
+transport = "stdio"
+command = "/opt/bench-mcp/bin/python"
+args = ["/opt/bench/mcp_bridge.py"]
+"""
+
+
 def compile_task(q, out):
     q = question(q)
     out.mkdir(parents=True, exist_ok=False)
@@ -68,16 +77,14 @@ def compile_task(q, out):
     (out / "environment/snapshot.json").write_text(json.dumps({"forecast_question": {k: v for k, v in q.items() if k != "source"}}))
     (out / "environment/Dockerfile").write_text(AGENT_IMAGE)
     (out / "environment/docker-compose.yaml").write_text("services:\n  main:\n    network_mode: none\n")
-    (out / "task.toml").write_text(CONFIG)
+    (out / "task.toml").write_text(CONFIG + MCP_CONFIG)
     (out / "instruction.md").write_text(
-        f"You are an esports analyst at {q['as_of']}. The prediction closes at {q['cutoff']}.\n"
+        f"You are an expert in professional League of Legends (LoL), making a real competition prediction at {q['as_of']}. The prediction closes at {q['cutoff']}.\n"
+        "Apply your knowledge of the game, competitive teams, players, patches, meta, and tournament format where relevant.\n"
         f"Event: {q['event']}\nQuestion: {q['question']}\nResolution: {q['resolution_rule']}\n"
         f"Options: {json.dumps(q['options'])}\n"
         "Use only evidence available at the observation time. Do not use known future outcomes.\n"
-        "Search with the local tool: curl -sS -H 'Content-Type: application/json' "
-        "-d '{\"query\":\"your search terms\"}' http://127.0.0.1:8787/bench/search\n"
-        "Fetch content of a returned evidence ID: curl -sS -H 'Content-Type: application/json' "
-        "-d '{\"id\":\"returned-id\"}' http://127.0.0.1:8787/bench/fetch\n"
+        "Use the provided benchmark_search MCP tools: search(query) and fetch(id).\n"
         "Search is date-filtered; snippets and content may reflect later updates. Treat uncertain evidence carefully.\n"
         "Write /app/prediction.json with exactly one field, answer, selecting one listed option. "
         "Predict the result as a person entering the competition would; no probabilities or extra fields.\n")
