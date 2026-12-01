@@ -155,3 +155,82 @@ class ForecastTests(unittest.TestCase):
             self.assertEqual(call["tool_call_id"], result["source_call_id"])
             self.assertEqual(details["steps"][0]["metrics"]["prompt_tokens"], 10)
             self.assertNotIn("<script>", safe_json(details))
+
+    def test_clock_normalization_preserves_user_and_tool_evidence(self):
+        from evaluation.cli.clock_policy import normalize_context
+        env = "<environment_context>\n<current_date>2026-12-01</current_date>\n</environment_context>"
+        body = {"input": [
+            {"role": "user", "content": [{"text": env}]},
+            {"role": "user", "content": [{"text": env}], "internal_chat_message_metadata_passthrough": {"content_item_kinds": ["environments.environment_context"], "create_time": 123}},
+            {"role": "tool", "content": [{"text": env}]},
+        ], "messages": [
+            {"role": "system", "content": "# Environment\nYou have been invoked in the following environment:\nToday's date is 2026-12-01."},
+            {"role": "assistant", "content": "Today's date is 2026-12-01."},
+        ]}
+        self.assertEqual(normalize_context(body, Q["as_of"]), {"codex_environment": 1, "environment_reminder": 1, "client_trace_metadata_removed": 1})
+        self.assertEqual(body["input"][0]["content"][0]["text"], env)
+        self.assertEqual(body["input"][2]["content"][0]["text"], env)
+        self.assertIn("2026-11-08", body["input"][1]["content"][0]["text"])
+        self.assertNotIn("internal_chat_message_metadata_passthrough", body["input"][1])
+        self.assertIn("2026-11-08", body["messages"][0]["content"])
+        self.assertIn("2026-12-01", body["messages"][1]["content"])
+
+    def test_batch_selection_and_dimensions(self):
+        from forecasting.batch import select
+        from forecasting.dashboard import CATALOG
+        from collections import Counter
+        from forecasting.core import load
+        selected = select(CATALOG, 20)
+        self.assertEqual(selected, select(CATALOG, 20))
+        self.assertEqual(len(set(selected)), 20)
+        qs = [question(load(path)) for path in selected]
+        self.assertEqual(len({q["category"] for q in qs}), 11)
+        self.assertEqual(Counter(q["dataset"] for q in qs), {
+            "worlds-2026-crystal-ball": 10, "worlds-2026-pickems": 10})
+        self.assertEqual({q["dimensions"]["phase"] for q in qs}, {"pre_tournament", "pre_stage", "pre_series"})
+        with self.assertRaises(ValueError):
+            question({**Q, "dimensions": {"phase": "missing", "subject": "team"}})
+
+    def test_retrospective_diagnostic_and_contamination_not_ranked(self):
+        from forecasting.integrity import classify
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            receipt_path = root / "predictions" / "entrant.json"
+            q = {**Q, "as_of": "2026-10-14T00:00:00Z", "cutoff": "2026-10-15T00:00:00Z"}
+            replay = {"configuration": {"mode": "live"}, "submitted_at": "2026-12-01T00:00:00Z"}
+            self.assertEqual(classify(root, receipt_path, replay, q)["status"], "unverified_replay")
+            self.assertFalse(classify(root, receipt_path, replay, q)["eligible"])
+            live = {**replay, "submitted_at": "2026-10-14T12:00:00Z"}
+            self.assertTrue(classify(root, receipt_path, live, q)["eligible"])
+            write_once(root / "reviews" / receipt_path.name, {"status": "contaminated", "evidence": [{"reason": "later results", "call_id": 2}]})
+            self.assertFalse(classify(root, receipt_path, live, q)["eligible"])
+            self.assertEqual(classify(root, receipt_path, replay, q)["status"], "contaminated")
+
+    def test_archive_assisted_search_fail_closed(self):
+        from unittest.mock import patch
+        from evaluation.cli.search import archived_document, ArchiveAssistedSearch, SearchSession
+        candidate = {"url": "https://example.org/article", "date": "2026-10-13T00:00:00Z",
+                     "title": "Current title", "snippet": "Post-event spoiler", "content": "Post-event spoiler"}
+        before = "20261013000000"
+        after = "20261022000000"
+        as_of = "2026-10-14T00:00:00Z"
+        capture = lambda when: json.dumps({"archived_snapshots": {"closest": {"status": "200", "available": True, "timestamp": when}}}).encode()
+        with patch("evaluation.cli.search.archive_request", return_value=(capture(after), {})) as mock:
+            self.assertIsNone(archived_document(candidate, as_of))
+            self.assertEqual(mock.call_count, 1)
+        headers = {"memento-datetime": "Tue, 13 Oct 2026 00:00:00 GMT", "content-type": "text/html; charset=utf-8"}
+        html = b"<title>Archived title</title><p>Pre-event evidence</p><script>Post-event spoiler</script>"
+        with patch("evaluation.cli.search.archive_request", side_effect=[(capture(before), {}), (html, headers)]):
+            doc = archived_document(candidate, as_of)
+            self.assertEqual(doc["title"], "Archived title")
+            self.assertNotIn("spoiler", doc["content"])
+            self.assertEqual(doc["capture_timestamp"], before)
+        with patch("evaluation.cli.search.archive_request", side_effect=[(capture(before), {}), (html, {})]):
+            self.assertIsNone(archived_document(candidate, as_of))
+        with patch("evaluation.cli.search.DeepSeekSearch.search", return_value=({"query": "q"}, {"results": [candidate]})), patch("evaluation.cli.search.archived_document", return_value=None):
+            session = SearchSession("deepseek-archive", as_of, "dummy")
+            request, output = session.query({"query": "q"})
+            self.assertEqual(output["results"], [])
+            self.assertEqual(request["archive_candidates"], 1)
+            self.assertEqual(request["archive_verified"], 0)
+            self.assertNotIn("Post-event spoiler", json.dumps(output))

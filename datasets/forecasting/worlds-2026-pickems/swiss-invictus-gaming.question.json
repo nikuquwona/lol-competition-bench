@@ -11,5 +11,9 @@
   "as_of": "2026-10-22T00:00:00Z",
   "cutoff": "2026-10-22T00:00:00Z",
   "source": "https://lolesports.com/en-AU/lolesports/pickems/115660540725177488",
-  "resolution_rule": "One binary selection from the official Swiss Pick’Ems field of 16; settle by the official Advances list."
+  "resolution_rule": "One binary selection from the official Swiss Pick’Ems field of 16; settle by the official Advances list.",
+  "dimensions": {
+    "phase": "pre_stage",
+    "subject": "team"
+  }
 }

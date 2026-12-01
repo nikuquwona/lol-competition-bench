@@ -1,12 +1,13 @@
 """Harbor's installed adapters with an isolated task-local MCP and model relay."""
 import json
+from datetime import timezone
 import os
 from pathlib import Path
 import shutil
 import subprocess
 import tempfile
 
-from forecasting.core import compile_task
+from forecasting.core import compile_task, stamp
 from evaluation.cli.search import CREDENTIALS
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -55,14 +56,18 @@ def prepare(q, root, harness, model, provider, mode):
         "COPY relay.sh /opt/bench/relay.sh\n"
         "RUN chmod +x /opt/bench/relay.sh\n"
         "WORKDIR /app\n"
-        "COPY snapshot.json /app/snapshot.json\n"
+        "RUN arch=$(dpkg --print-architecture) && curl -fsSL --retry 3 --max-time 30 https://deb.debian.org/debian/pool/main/f/faketime/libfaketime_0.9.10-2.1_${arch}.deb -o /tmp/libfaketime.deb && dpkg -i /tmp/libfaketime.deb && rm /tmp/libfaketime.deb && ln -s \"$(find /usr/lib -name libfaketime.so.1 -print -quit)\" /opt/bench/libfaketime.so.1\n"
+        # Claude's launcher may inherit a stale libfaketime shared-memory handle.
+        # Reset only that handle; the native binary, adapter and clock policy stay unchanged.
+        + ("RUN mv /usr/local/bin/claude /usr/local/bin/claude-native && printf '%s\\n' '#!/bin/sh' 'unset FAKETIME_SHARED' 'exec /usr/local/bin/claude-native \"$@\"' > /usr/local/bin/claude && chmod +x /usr/local/bin/claude\n" if harness == "claude" else "")
+        + "COPY snapshot.json /app/snapshot.json\n"
         'ENTRYPOINT ["/opt/bench/relay.sh"]\n'
     )
     shutil.copyfile(ROOT / "forecasting/mcp_bridge.py", env / "mcp_bridge.py")
     (env / "relay.sh").write_text(ENTRYPOINT)
     gateway = env / "gateway"
     gateway.mkdir()
-    for name in ("gateway.py", "fixture.py", "wire.py", "search.py"):
+    for name in ("gateway.py", "fixture.py", "wire.py", "search.py", "clock_policy.py"):
         shutil.copyfile(ROOT / "evaluation/cli" / name, gateway / name)
     (gateway / "boot.py").write_text(GATEWAY_BOOT)
     (gateway / "Dockerfile").write_text("FROM python:3.12-slim\nCOPY . /opt/\nENTRYPOINT [\"python\",\"-u\",\"/opt/boot.py\"]\n")
@@ -70,7 +75,10 @@ def prepare(q, root, harness, model, provider, mode):
     # The credentials and private journal are never mounted into main.
     service = {
         "services": {
-            "main": {"network_mode": "none", "volumes": ["relay:/relay:ro"], "depends_on": ["gateway"]},
+            "main": {"network_mode": "none", "volumes": ["relay:/relay:ro"], "depends_on": ["gateway"],
+                     "environment": {"LD_PRELOAD": "/opt/bench/libfaketime.so.1",
+                         "FAKETIME": "@" + stamp(q["as_of"]).astimezone(timezone.utc).strftime("%Y-%m-%d %H:%M:%S"),
+                         "FAKETIME_DONT_FAKE_MONOTONIC": "1", "TZ": "UTC"}},
             "gateway": {
                 "build": {"context": "./gateway"},
                 "network_mode": "none" if mode == "fixture" else "bridge",
@@ -149,4 +157,5 @@ def native_run(q, jobs, harness, model, provider, mode):
         "harbor_adapter": agent,
         "harbor_version": "0.25.0",
         "search_transport": "mcp-stdio",
+        "clock_policy": "process-clock+context-normalization-v1",
     }

@@ -192,6 +192,13 @@ class Handler(BaseHTTPRequestHandler):
                     "client_metadata", None
                 )  # Codex tracing hints have no inference semantics.
             validate(body, self.server.model, controlled_search=getattr(self.server, "search_session", None) is not None)
+            clock_changes = {}
+            if getattr(self.server, "clock_as_of", None):
+                if __package__:
+                    from .clock_policy import normalize_context
+                else:
+                    from clock_policy import normalize_context
+                clock_changes = normalize_context(body, self.server.clock_as_of)
             with self.server.lock:
                 if self.server.remaining <= 0:
                     return self.send_error(429)
@@ -220,7 +227,7 @@ class Handler(BaseHTTPRequestHandler):
         provider = "fixture" if fixture else "openrouter" if use_router else "deepseek"
         target = url if fixture else "/api" + url if use_router else ROUTES[url]
         raw = json.dumps(body).encode()
-        call = self.server.wire.start(provider, target, self.server.model, raw)
+        call = self.server.wire.start(provider, target, self.server.model, raw, **({"clock_changes": clock_changes} if getattr(self.server, "clock_as_of", None) else {}))
         try:
             if fixture:
                 if __package__:
@@ -332,6 +339,7 @@ if __name__ == "__main__":
     if len(sys.argv) > 3:
         from search import SearchSession, CREDENTIALS
         search_key = CREDENTIALS.get(sys.argv[3])
+        server.clock_as_of = sys.argv[4]
         server.search_session = SearchSession(sys.argv[3], sys.argv[4], os.environ.get(search_key) if search_key else None)
     server.remaining = MAX_CALLS
     server.lock = threading.Lock()

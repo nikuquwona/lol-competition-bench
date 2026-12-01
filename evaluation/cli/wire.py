@@ -162,7 +162,7 @@ class WireLog:
         self.stream.write(json.dumps(row, separators=(",", ":")).encode() + b"\n")
         self.stream.flush()
 
-    def start(self, provider, route, model, raw):
+    def start(self, provider, route, model, raw, *, clock_changes=None):
         with self.lock:
             if self.stream.closed:
                 raise RuntimeError("Context capture is closed")
@@ -178,6 +178,7 @@ class WireLog:
                 route=route,
                 model=model,
                 **request.record(),
+                **({"clock_changes": clock_changes} if clock_changes is not None else {}),
             )
             self.pending[self.sequence] = call
             return call

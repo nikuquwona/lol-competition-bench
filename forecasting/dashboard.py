@@ -52,6 +52,8 @@ def run_details(directory, output):
         details["links"]["Gateway journal"] = relative_link(journals[0], output)
         calls = {}
         model_calls = 0
+        clock_changes = 0
+        clock_audited = 0
         with journals[0].open(errors="replace") as stream:
             for line in stream:
                 try:
@@ -64,6 +66,9 @@ def run_details(directory, output):
                         calls[row["call_id"]] = {"route": route.rsplit("/", 1)[-1], "request": body(row), "timestamp": row.get("timestamp")}
                     elif row.get("provider") != "policy":
                         model_calls += 1
+                        if isinstance(row.get("clock_changes"), dict):
+                            clock_audited += 1
+                            clock_changes += sum(value for key, value in row["clock_changes"].items() if key != "client_trace_metadata_removed")
                 elif row.get("type") == "response" and row.get("call_id") in calls:
                     item = calls[row["call_id"]]
                     item["status"] = row.get("status")
@@ -76,6 +81,8 @@ def run_details(directory, output):
                         item["as_of"] = result.get("as_of")
         details["searches"] = list(calls.values())
         details["model_calls"] = model_calls
+        details["clock_audited"] = clock_audited
+        details["clock_changes"] = clock_changes
     for filename in ("cli-events.log", "instruction.md"):
         files = sorted(directory.rglob(filename))
         if files:
@@ -103,6 +110,10 @@ def collect(root, output, catalog=CATALOG):
     local = {}
     for path in sorted(root.glob("*/question.json")):
         q = question(load(path))
+        # Backfill display-only taxonomy for unchanged questions imported before the taxonomy.
+        catalog_q = catalog_questions.get(q["id"], {}).get("question", {})
+        if "dimensions" not in q and {k: v for k, v in catalog_q.items() if k != "dimensions"} == q and "dimensions" in catalog_q:
+            q = {**q, "dimensions": catalog_q["dimensions"]}
         outcome_path = path.parent / "outcome.json"
         outcome = settle(q, load(outcome_path)) if outcome_path.exists() else None
         catalog_questions[q["id"]] = {"question": q, "outcome": outcome, "imported": True}
@@ -125,7 +136,13 @@ def collect(root, output, catalog=CATALOG):
             if rel in submitted:
                 continue
             results = list(file.parent.glob("*/*/result.json"))
-            failed = any(load(p).get("exception_info") for p in results)
+            failed = (file.parent / "failed.json").exists()
+            if not failed:
+                for result in results:
+                    try:
+                        failed |= bool(load(result).get("exception_info"))
+                    except (ValueError, OSError):
+                        pass
             attempts.append({"question_id": qid, "configuration": {k: data.get(k) for k in ("model", "harness", "search_provider", "mode")}, "status": "failed" if failed else "no submission", "started_at": data.get("started_at"), "run": rel})
     return {
         "questions": sorted(catalog_questions.values(), key=lambda r: (r["question"]["as_of"], r["question"]["id"])),
@@ -133,10 +150,14 @@ def collect(root, output, catalog=CATALOG):
         "attempts": attempts,
         "generated_at": datetime.now().astimezone().isoformat(),
         "leaderboard": report["leaderboard"],
+        "batch": load(root / "batch.json") if (root / "batch.json").is_file() else None,
+        "audit": load(root / "audit.json") if (root / "audit.json").is_file() else None,
     }
 
 
 def render(root, output):
     payload = collect(root, output)
     output.parent.mkdir(parents=True, exist_ok=True)
-    output.write_text(TEMPLATE.read_text().replace("/*__BENCH_DATA__*/", safe_json(payload)))
+    temporary = output.with_suffix(output.suffix + ".pending")
+    temporary.write_text(TEMPLATE.read_text().replace("/*__BENCH_DATA__*/", safe_json(payload)))
+    temporary.replace(output)

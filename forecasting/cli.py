@@ -9,6 +9,7 @@ from pathlib import Path
 from forecasting.core import compile_task, load, question, record_prediction, score, settle, write_once, ID
 from evaluation.cli.search import PROVIDERS, CREDENTIALS
 from forecasting.native import AGENTS, native_run
+from forecasting.integrity import classify
 
 
 def now():
@@ -23,7 +24,8 @@ def aggregate(root):
         answer = settle(q, load(outcome))["answer"] if outcome.exists() else None
         for receipt in sorted((path.parent / "predictions").glob("*.json")):
             p = load(receipt)
-            rows.append(dict(**p, dataset=q["dataset"], event=q["event"], category=q["category"],
+            integrity = classify(path.parent, receipt, p, q)
+            rows.append(dict(**p, integrity=integrity, dataset=q["dataset"], event=q["event"], category=q["category"], dimensions=q.get("dimensions", {}),
                              answer=answer, reward=score(p["prediction"], q["options"], answer) if answer else None))
     groups = {}
     seen = set()
@@ -33,17 +35,25 @@ def aggregate(root):
             continue
         seen.add(identity)
         configuration = row["configuration"]
-        for dimension, value in (("all", "*"), ("dataset", row["dataset"]), ("category", row["category"])):
+        for dimension, value in (("all", "*"), ("dataset", row["dataset"]), ("category", row["category"]), *sorted(row["dimensions"].items())):
             key = (json.dumps(configuration, sort_keys=True), dimension, value)
-            group = groups.setdefault(key, {"configuration": configuration, "dimension": dimension, "value": value, "submitted": 0, "settled": 0, "sum": 0, "question_ids": [], "scored_question_ids": []})
+            group = groups.setdefault(key, {"configuration": configuration, "dimension": dimension, "value": value, "submitted": 0, "settled": 0, "sum": 0, "eligible": 0, "eligible_sum": 0, "contaminated": 0, "question_ids": [], "scored_question_ids": []})
             group["submitted"] += 1
             group["question_ids"].append(row["question_id"])
             if row["reward"] is not None:
                 group["settled"] += 1
                 group["scored_question_ids"].append(row["question_id"])
                 group["sum"] += row["reward"]
+                if row["integrity"]["eligible"]:
+                    group["eligible"] += 1
+                    group["eligible_sum"] += row["reward"]
+                if row["integrity"]["status"] == "contaminated":
+                    group["contaminated"] += 1
     for g in groups.values():
-        g["mean_reward"] = g.pop("sum") / g["settled"] if g["settled"] else None
+        total = g.pop("sum")
+        eligible_total = g.pop("eligible_sum")
+        g["diagnostic_mean_reward"] = total / g["settled"] if g["settled"] else None
+        g["mean_reward"] = eligible_total / g["eligible"] if g["eligible"] else None
         g["question_ids"].sort()
         g["scored_question_ids"].sort()
     return {"leaderboard": list(groups.values()), "cases": rows}
@@ -66,11 +76,28 @@ def main():
             s.add_argument("--harness", choices=sorted(AGENTS), default="codex")
             s.add_argument("--search-provider", choices=sorted(CREDENTIALS), default="deepseek")
             s.add_argument("--fixture", action="store_true")
+    batch = sub.add_parser("batch", help="Execute a registered, label-blind sample")
+    batch.add_argument("--count", type=int, default=20)
+    batch.add_argument("--entrant", default="deepseek-codex")
+    batch.add_argument("--model", default="deepseek-v4-pro")
+    batch.add_argument("--harness", choices=sorted(AGENTS), default="codex")
+    batch.add_argument("--search-provider", choices=sorted(CREDENTIALS), default="deepseek")
+    batch.add_argument("--workers", type=int, default=2)
+    batch.add_argument("--fixture", action="store_true")
     sub.add_parser("report")
     dashboard = sub.add_parser("dashboard")
     dashboard.add_argument("--out", type=Path, default=Path(".work/forecast-dashboard.html"))
     a = p.parse_args()
     root = a.store.resolve()
+    if a.action == "batch":
+        from forecasting.batch import execute
+        from forecasting.dashboard import CATALOG
+        result = execute(root, CATALOG, a.count, a.entrant, a.model, a.harness,
+                         a.search_provider, a.workers, a.fixture)
+        print(json.dumps(result, indent=2))
+        if any(status != "submitted" for status in result.values()):
+            raise SystemExit(1)
+        return
     if a.action == "add":
         q = question(load(a.file))
         case = root / q["id"]

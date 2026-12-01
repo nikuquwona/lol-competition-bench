@@ -45,11 +45,21 @@ uv pip install --python .venv/bin/python 'harbor==0.25.0'
 
 Use `--fixture` for a credential-free integration test, not a model score. Local records live in `.work/forecasts`; the dashboard is written to `.work/forecast-dashboard.html` with dataset coverage, category heatmaps, event comparisons, and an interactive ATIF timeline. Open full native trajectories with `harbor view <run-dir>`.
 
+## Batch evaluation
+
+```sh
+./bench forecasting --store .work/deepseek-20 batch --count 20 --workers 2
+```
+
+Select a fixed category-stratified sample before reading outcomes; record question hashes, configuration and failed attempts. The dashboard compares the registered sample with the full catalog. Questions are tagged independently by category, prediction phase, and subject. The current catalog has no genuine in-game forecasts; this gap is not scored. See the [question taxonomy](datasets/forecasting/).
+
 ## Design choices
 
 - **Authentic questions:** retain the original source, choices, time context, and resolution rule. Outcomes are contributed separately; pending forecasts are not scored.
 - **No offline knowledge base:** the gateway imposes a publication-date cutoff on DeepSeek Search and filters undated or cutoff-day results. Fetch reads content obtained by the current search, not arbitrary live pages.
-- **Explicit limitations:** publication dates do not establish historical page versions, and models may remember outcomes. Keep actual submission timestamps and search policies; a replay is not evidence of a genuinely unseen outcome.
+- **Optional archive-assisted search:** `--search-provider deepseek-archive` uses DeepSeek for URL discovery and returns only earlier, timestamp-verified Wayback captures, with no live-content fallback. Search discovery and model memory may still bias historical replays.
+- **Historical clock v1:** virtualize the task process clock and normalize only recognized harness-generated environment date fields at the model gateway, recording changes. Separate old and new protocols. This is not a strong security boundary.
+- **Explicit limitations:** publication dates do not establish historical page versions, and models may remember outcomes. Keep actual submission timestamps and search policies; a replay is not evidence of a genuinely unseen outcome. Retrospective correctness is diagnostic only; confirmed spoilers are explicitly marked and their trajectories preserved.
 - **Objective accuracy:** choose one answer; correct earns 1 and incorrect earns 0, grouped by dataset and question category. Compare results on matching question coverage and evaluation conditions.
 - **Reuse Harbor:** use its official Codex, Claude Code, Pi, and Kimi Code adapters, MCP registration and ATIF trajectories. Maintain only a small MCP SDK wrapper over the time-bounded search gateway. Native web search is disabled; credentials stay in a separate gateway. Pi is pinned to Harbor’s MCP-compatible version 0.85.1. Uncontrolled vendor search is excluded.
 

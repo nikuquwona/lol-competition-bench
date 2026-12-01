@@ -11,5 +11,9 @@
   "as_of": "2026-11-02T00:00:00Z",
   "cutoff": "2026-11-02T00:00:00Z",
   "source": "https://lolesports.com/en-AU/lolesports/pickems/115660540725177488",
-  "resolution_rule": "Winner of the official knockout bracket quarterfinal (best of five). Normalized Pick’Ems bracket selection."
+  "resolution_rule": "Winner of the official knockout bracket quarterfinal (best of five). Normalized Pick’Ems bracket selection.",
+  "dimensions": {
+    "phase": "pre_series",
+    "subject": "team"
+  }
 }

@@ -11,5 +11,9 @@
   "as_of": "2026-10-14T00:00:00Z",
   "cutoff": "2026-10-14T00:00:00Z",
   "source": "https://lolesports.com/en-GB/crystalball/115660540725177488/9113244523191308643",
-  "resolution_rule": "Official Crystal Ball top result, normalized to a single answer."
+  "resolution_rule": "Official Crystal Ball top result, normalized to a single answer.",
+  "dimensions": {
+    "phase": "pre_tournament",
+    "subject": "player"
+  }
 }
