@@ -1,0 +1,97 @@
+"""Unified event questions, immutable predictions and outcome-based scoring."""
+import json
+import re
+from datetime import datetime
+from pathlib import Path
+
+from production.build import CONFIG, AGENT_IMAGE
+from production.score import read_prediction
+
+ID = re.compile(r"[a-zA-Z0-9][a-zA-Z0-9._-]{0,119}\Z")
+
+
+def stamp(value):
+    t = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    if t.tzinfo is None:
+        raise ValueError("Timestamp requires timezone")
+    return t
+
+
+def question(q):
+    required = {"id", "dataset", "event", "category", "question", "options",
+                "as_of", "cutoff", "source", "resolution_rule"}
+    if set(q) != required:
+        raise ValueError("Question fields must match the schema")
+    for key in ("id", "dataset"):
+        if not isinstance(q[key], str) or not ID.fullmatch(q[key]):
+            raise ValueError("Invalid identifier")
+    for key in required - {"options"}:
+        if not isinstance(q[key], str) or not q[key].strip():
+            raise ValueError("Question fields must be nonempty strings")
+    opts = q["options"]
+    if not isinstance(opts, list) or len(opts) < 2 or any(not isinstance(x, str) or not x.strip() or len(x) > 300 for x in opts) or len(set(opts)) != len(opts):
+        raise ValueError("Options must be distinct nonempty answer strings")
+    if stamp(q["as_of"]) > stamp(q["cutoff"]):
+        raise ValueError("Observation after cutoff")
+    return q
+
+
+def prediction(p, options):
+    if not isinstance(p, dict) or set(p) != {"answer"} or p["answer"] not in options:
+        raise ValueError("Prediction must choose exactly one listed option")
+    return p
+
+
+def score(p, options, outcome):
+    prediction(p, options)
+    if outcome not in options:
+        raise ValueError("Unknown outcome")
+    return int(p["answer"] == outcome)
+
+
+def load(path):
+    return json.loads(Path(path).read_text())
+
+
+def write_once(path, data):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("x") as f:
+        json.dump(data, f, ensure_ascii=False, indent=2)
+        f.write("\n")
+
+
+def compile_task(q, out):
+    q = question(q)
+    out.mkdir(parents=True, exist_ok=False)
+    (out / "environment").mkdir()
+    # Compatibility with the old transport filename; only this question is copied.
+    (out / "environment/snapshot.json").write_text(json.dumps({"forecast_question": {k: v for k, v in q.items() if k != "source"}}))
+    (out / "environment/Dockerfile").write_text(AGENT_IMAGE)
+    (out / "environment/docker-compose.yaml").write_text("services:\n  main:\n    network_mode: none\n")
+    (out / "task.toml").write_text(CONFIG)
+    (out / "instruction.md").write_text(
+        f"You are an esports analyst at {q['as_of']}. The prediction closes at {q['cutoff']}.\n"
+        f"Event: {q['event']}\nQuestion: {q['question']}\nResolution: {q['resolution_rule']}\n"
+        f"Options: {json.dumps(q['options'])}\n"
+        "Use only evidence available at the observation time. Do not use known future outcomes.\n"
+        "Search with the local tool: curl -sS -H 'Content-Type: application/json' "
+        "-d '{\"query\":\"your search terms\"}' http://127.0.0.1:8787/bench/search\n"
+        "Fetch content of a returned evidence ID: curl -sS -H 'Content-Type: application/json' "
+        "-d '{\"id\":\"returned-id\"}' http://127.0.0.1:8787/bench/fetch\n"
+        "Search is date-filtered; snippets and content may reflect later updates. Treat uncertain evidence carefully.\n"
+        "Write /app/prediction.json with exactly one field, answer, selecting one listed option. "
+        "Predict the result as a person entering the competition would; no probabilities or extra fields.\n")
+
+
+def record_prediction(q, path, config, submitted_at):
+    p = prediction(read_prediction(path), q["options"])
+    return {"question_id": q["id"], "configuration": config, "prediction": p,
+            "submitted_at": submitted_at, "before_cutoff": stamp(submitted_at) < stamp(q["cutoff"])}
+
+
+def settle(q, value):
+    if set(value) != {"question_id", "answer", "source", "observed_at"} or value["question_id"] != q["id"] or value["answer"] not in q["options"]:
+        raise ValueError("Outcome must match question and options")
+    if not value["source"] or stamp(value["observed_at"]) < stamp(q["cutoff"]):
+        raise ValueError("Invalid outcome provenance")
+    return value

@@ -148,7 +148,35 @@ class Handler(BaseHTTPRequestHandler):
         if expected is not None and expected.isdecimal() and size != int(expected):
             raise http.client.IncompleteRead(b"", max(0, int(expected) - size))
 
+    def search_evidence(self):
+        session = getattr(self.server, "search_session", None)
+        if session is None:
+            return self.send_error(403)
+        try:
+            n = int(self.headers.get("Content-Length", 0))
+            if not 0 < n <= 4096:
+                raise ValueError("Invalid search body")
+            body = json.loads(self.rfile.read(n))
+            with self.server.lock:
+                request, result = (session.fetch(body) if self.path == "/bench/fetch" else session.query(body))
+        except (ValueError, TypeError, KeyError):
+            return self.send_error(400, "Invalid search query or budget")
+        except (OSError, RuntimeError, http.client.HTTPException):
+            return self.send_error(502, "Search provider unavailable")
+        raw = json.dumps(result).encode()
+        call = self.server.wire.start(session.provider, self.path, "search", json.dumps(request).encode())
+        reply = FixtureResponse(self, call)
+        try:
+            reply.send_response(200)
+            reply.send_header("Content-Type", "application/json")
+            reply.end_headers()
+            reply.write(raw)
+        finally:
+            call.finish()
+
     def do_POST(self):
+        if self.path in ("/bench/search", "/bench/fetch"):
+            return self.search_evidence()
         url = self.path.split("?", 1)[0]
         if url not in ROUTES or self.path not in (url, url + "?beta=true"):
             print("Denied inference path", url[:80], flush=True)
@@ -295,14 +323,19 @@ if __name__ == "__main__":
     server.model = sys.argv[1]
     server.fixture = sys.argv[2] == "fixture"
     server.openrouter_free = sys.argv[2] == "openrouter-free"
+    if len(sys.argv) > 3:
+        from search import SearchSession, CREDENTIALS
+        search_key = CREDENTIALS.get(sys.argv[3])
+        server.search_session = SearchSession(sys.argv[3], sys.argv[4], os.environ.get(search_key) if search_key else None)
     server.remaining = MAX_CALLS
     server.lock = threading.Lock()
     key_name = credential_name(sys.argv[2])
+    search_key = locals().get("search_key")
     with (
         server,
         WireLog(
             Path(DOCKER_DIR) / FILENAME,
-            secrets=(os.environ.get(key_name) if key_name else None,),
+            secrets=(os.environ.get(key_name) if key_name else None, os.environ.get(search_key) if search_key else None),
         ) as wire,
     ):
         server.wire = wire

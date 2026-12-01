@@ -6,6 +6,7 @@
 import sys
 
 COMMANDS = {
+    "forecasting": "Run unified event question lifecycle",
     "simple": "Run a credential-free baseline against a released task",
     "serve": "Browse local rankings, trial trajectories and exports",
     "specs": "Validate and inspect task categories, background and instruction profiles",
@@ -36,7 +37,12 @@ cmd = sys.argv[1]
 if cmd not in COMMANDS:
     sys.exit(f"Unknown command: {cmd}")
 try:
-    if cmd in ("simple", "e2e"):
+    if cmd == "forecasting":
+        from forecasting.cli import main
+
+        del sys.argv[1]
+        main()
+    elif cmd in ("simple", "e2e"):
         from evaluation.suite import main
 
         del sys.argv[1]
