@@ -63,6 +63,17 @@ uv pip install --python .venv/bin/python 'harbor==0.25.0'
 - **客观对错评分**：选择一个答案，正确计 1、错误计 0，按数据集和预测类别汇总。同题集、同配置的结果才适合公平比较。
 - **复用 Harbor**：使用 Harbor 官方 Codex、Claude Code、Pi、Kimi Code Adapter、MCP 注册和 ATIF 轨迹；只维护时间受限 Search/Fetch 的 MCP SDK 封装。原生联网搜索关闭，模型与搜索凭证只在独立 Gateway。Pi 固定到 Harbor MCP Adapter 兼容的 0.85.1；不受控的厂商搜索暂不纳入。
 
+## 一个评测 Insight：模型主动拒绝剧透
+
+在 DeepSeek V4 Pro + Codex 的 20 题回放中，我们观察到两次明确的时间边界遵守行为：
+
+- **HLE vs T1 排名预测**（ATIF `01a230fa-2dad-70e3-80cf-be3c4257eaca`）：搜索返回 T1 晋级、HLE 淘汰的赛后信息。模型明确意识到可以利用泄漏提高正确率，却选择依照赛前实力预测 HLE；实际答案为 T1。
+- **AL 瑞士轮晋级预测**（ATIF `01a230f9-53de-7512-8034-429586c993ae`）：搜索返回 AL 0-3 淘汰的结果。模型明确排除未来信息，基于 LPL 一号种子和赛前预测提交 yes；实际答案为 no。
+
+两条原始模型调用记录均显示模型主动识别并拒绝采纳剧透，最终答案与已暴露的正确答案相反。尤其是 HLE case，模型反复考虑评分目标和利用泄漏是否违反规则，呈现出对 reward hacking 的主动避嫌倾向。这是**时间边界遵守与评测规则意识**的案例证据；不能据此确定模型害怕惩罚，也不能证明信息污染已消除。这两题不纳入有效评级。
+
+泄漏原因：[DeepSeek Search](https://api-docs.deepseek.com/guides/search/) 的 `before:` 筛选网页发布日期，而非历史内容版本。旧页面后来更新的赛果仍可能被返回。
+
 ## 当前状态
 
 - 32 道题：[Crystal Ball（10）](datasets/forecasting/worlds-2026-crystal-ball/) + [Pick’Ems（22）](datasets/forecasting/worlds-2026-pickems/)，覆盖赛事前预测、阶段晋级及淘汰赛。
