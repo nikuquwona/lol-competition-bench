@@ -60,7 +60,7 @@ uv pip install --python .venv/bin/python 'harbor==0.25.0'
 - **可选存档辅助搜索**：`--search-provider deepseek-archive` 仍使用 DeepSeek 发现 URL，但只返回早于预测时点且时间戳可核验的 Wayback 存档内容；缺失就不返回，绝不回退实时网页。当前搜索发现和模型记忆仍可能带来偏差。对现有批次可运行 `python -m forecasting.archive_coverage .work/deepseek-20` 抽样核验存档覆盖（不调用模型）。
 - **历史时间协议 v1**：任务容器模拟预测时刻；Gateway 仅校正已识别的 Harness 环境日期字段并记录变更，与旧版成绩分组展示。
 - **明确时间边界的局限**：发布日期过滤不等于历史网页版本；模型也可能记得赛果。实际提交时间和搜索策略必须保留，不能把回放称作真正未知事件预测。历史回放的原始对错仅用于诊断，不进入有效排行；发现剧透的 case 单独标记、保留轨迹。
-- **客观对错评分**：选择一个答案，正确计 1、错误计 0，按数据集和预测类别汇总。同题集、同配置的结果才适合公平比较。
+- **概率评分（v1）**：为所有互斥选项提交概率，和为 1；奖励为 1 − ½Σ(pᵢ − yᵢ)²（归一化 Brier），二分类等价于 1 − (p − y)²。历史单选结果保留 0/1 评分，按预测协议分组，不混合排名。参考模型软标签可用于 RL 训练，但不替代独立真实结算。新批次使用新 store，历史批次不覆盖。
 - **复用 Harbor**：使用 Harbor 官方 Codex、Claude Code、Pi、Kimi Code Adapter、MCP 注册和 ATIF 轨迹；只维护时间受限 Search/Fetch 的 MCP SDK 封装。原生联网搜索关闭，模型与搜索凭证只在独立 Gateway。Pi 固定到 Harbor MCP Adapter 兼容的 0.85.1；不受控的厂商搜索暂不纳入。
 
 ## 一个评测 Insight：模型主动拒绝剧透

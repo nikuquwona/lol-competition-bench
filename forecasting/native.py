@@ -90,7 +90,7 @@ def prepare(q, root, harness, model, provider, mode):
     }
     if mode == "fixture":
         import shlex
-        answer = json.dumps({"answer": q["options"][0]})
+        answer = json.dumps({"probabilities": {option: 1 / len(q["options"]) for option in q["options"]}})
         service["services"]["gateway"]["environment"] = {
             "BENCH_FIXTURE_MCP": "1",
             "BENCH_FIXTURE_COMMAND": "printf %s " + shlex.quote(answer) + " > /app/prediction.json"

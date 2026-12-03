@@ -6,7 +6,7 @@ import shutil
 from datetime import datetime, timezone
 from pathlib import Path
 
-from forecasting.core import compile_task, load, question, record_prediction, score, settle, write_once, ID
+from forecasting.core import compile_task, load, question, record_prediction, score, settle, write_once, ID, PROBABILITY_PROTOCOL, LEGACY_PROTOCOL, top_choice_correct
 from evaluation.cli.search import PROVIDERS, CREDENTIALS
 from forecasting.native import AGENTS, native_run
 from forecasting.integrity import classify
@@ -24,9 +24,10 @@ def aggregate(root):
         answer = settle(q, load(outcome))["answer"] if outcome.exists() else None
         for receipt in sorted((path.parent / "predictions").glob("*.json")):
             p = load(receipt)
+            p["configuration"].setdefault("prediction_protocol", LEGACY_PROTOCOL)
             integrity = classify(path.parent, receipt, p, q)
             rows.append(dict(**p, integrity=integrity, dataset=q["dataset"], event=q["event"], category=q["category"], dimensions=q.get("dimensions", {}),
-                             answer=answer, reward=score(p["prediction"], q["options"], answer) if answer else None))
+                             answer=answer, top_choice_correct=top_choice_correct(p["prediction"], q["options"], answer) if answer else None, reward=score(p["prediction"], q["options"], answer) if answer else None))
     groups = {}
     seen = set()
     for row in sorted(rows, key=lambda r: r["submitted_at"]):
@@ -137,10 +138,10 @@ def main():
     mode = "fixture" if a.fixture else "live"
     jobs = case / "runs" / a.entrant
     jobs.mkdir(parents=True, exist_ok=False)
-    write_once(jobs / "attempt.json", {"status": "started", "started_at": now(), "model": a.model, "harness": a.harness, "search_provider": provider, "mode": mode})
+    write_once(jobs / "attempt.json", {"status": "started", "started_at": now(), "model": a.model, "harness": a.harness, "search_provider": provider, "mode": mode, "prediction_protocol": PROBABILITY_PROTOCOL})
     pred, adapter = native_run(q, jobs, a.harness, a.model, provider, mode)
     config = {"model": a.model, "model_provider": "deepseek", "harness": a.harness,
-              "search_provider": provider, "search_policy": PROVIDERS[provider], "mode": mode,
+              "search_provider": provider, "search_policy": PROVIDERS[provider], "mode": mode, "prediction_protocol": PROBABILITY_PROTOCOL,
               **adapter}
     receipt_data = record_prediction(q, pred, config, now())
     receipt_data["run"] = str(jobs.relative_to(case))

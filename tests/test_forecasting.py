@@ -5,7 +5,7 @@ from pathlib import Path
 from unittest.mock import Mock
 
 from evaluation.cli.search import SearchSession, DeepSeekSearch
-from forecasting.core import compile_task, question, score, prediction, settle, write_once, record_prediction
+from forecasting.core import compile_task, question, score, prediction, settle, write_once, record_prediction, PROBABILITY_PROTOCOL, LEGACY_PROTOCOL
 from forecasting.cli import aggregate
 
 Q = dict(id="test", dataset="test-dataset", event="Test event", category="winner",
@@ -22,6 +22,47 @@ class ForecastTests(unittest.TestCase):
             prediction({"answer": "c"}, Q["options"])
         with self.assertRaises(ValueError):
             prediction({"a": .8, "b": .2}, Q["options"])
+
+    def test_probability_contract_and_proper_score(self):
+        options = ["a", "b", "c"]
+        forecast = {"probabilities": {"a": .7, "b": .2, "c": .1}}
+        self.assertAlmostEqual(score(forecast, options, "a"), .93)
+        self.assertAlmostEqual(score(forecast, options, "b"), .43)
+        for invalid in [
+            {"probabilities": {"a": 1, "b": 0}},
+            {"probabilities": {"a": .7, "b": .2, "c": .2}},
+            {"probabilities": {"a": True, "b": 0, "c": 0}},
+            {"probabilities": {"a": float("nan"), "b": .2, "c": .8}},
+            {"probabilities": {"a": 1.1, "b": -.1, "c": 0}},
+            {"answer": "a"},
+        ]:
+            with self.assertRaises(ValueError):
+                prediction(invalid, options, allow_legacy=False)
+        def expected(p):
+            pred = {"probabilities": {"a": p, "b": 1-p}}
+            return .7*score(pred, ["a", "b"], "a") + .3*score(pred, ["a", "b"], "b")
+        self.assertGreater(expected(.7), expected(.99))
+        self.assertGreater(expected(.7), expected(.5))
+
+    def test_probability_receipt_separate_from_legacy(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            case = root / Q["id"]
+            write_once(case / "question.json", Q)
+            write_once(case / "outcome.json", {"question_id": Q["id"], "answer": "a",
+                       "source": "https://example.org/result", "observed_at": "2026-11-08T14:00:00Z"})
+            pred = case / "prediction.json"
+            write_once(pred, {"probabilities": {"a": .7, "b": .3}})
+            config = {"mode": "live", "prediction_protocol": PROBABILITY_PROTOCOL}
+            receipt = record_prediction(Q, pred, config, "2026-11-08T12:30:00Z")
+            write_once(case / "predictions/prob.json", receipt)
+            legacy = {**receipt, "configuration": {"mode": "live"}, "prediction": {"answer": "a"}}
+            write_once(case / "predictions/legacy.json", legacy)
+            report = aggregate(root)
+            groups = {g["configuration"]["prediction_protocol"]: g for g in report["leaderboard"] if g["dimension"] == "all"}
+            self.assertEqual(groups[LEGACY_PROTOCOL]["mean_reward"], 1)
+            self.assertAlmostEqual(groups[PROBABILITY_PROTOCOL]["mean_reward"], .91)
+            self.assertEqual(len(groups), 2)
 
     def test_search(self):
         session = SearchSession("fixture", Q["as_of"])

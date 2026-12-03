@@ -9,7 +9,7 @@ import subprocess
 import sys
 
 from forecasting.cli import now
-from forecasting.core import ID, load, question, write_once
+from forecasting.core import ID, load, question, write_once, PROBABILITY_PROTOCOL
 from forecasting.dashboard import CATALOG, render
 from forecasting.native import AGENTS
 from evaluation.cli.search import CREDENTIALS
@@ -40,7 +40,7 @@ def execute(root, catalog, count, entrant, model, harness, search, workers, fixt
     root.mkdir(parents=True, exist_ok=True)
     sources = select(catalog, count)
     cases = [{"id": load(p)["id"], "question_sha256": hashlib.sha256(p.read_bytes()).hexdigest()} for p in sources]
-    manifest = {"schema_version": 1, "selection": "category-round-robin-v1", "cases": cases,
+    manifest = {"schema_version": 2, "prediction_protocol": PROBABILITY_PROTOCOL, "selection": "category-round-robin-v1", "cases": cases,
                 "entrant": entrant, "model": model, "harness": harness, "search_provider": "fixture" if fixture else search,
                 "mode": "fixture" if fixture else "live"}
     manifest_path = root / "batch.json"

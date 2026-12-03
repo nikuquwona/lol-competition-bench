@@ -13,7 +13,7 @@ from pathlib import Path
 import re
 
 from evaluation.cli.search import archive_before, cutoff_date, published_before_day
-from forecasting.core import load, question, stamp, settle, score
+from forecasting.core import top_choice_correct, LEGACY_PROTOCOL, load, question, stamp, settle, score
 from forecasting.dashboard import CATALOG
 from forecasting.integrity import classify
 
@@ -82,6 +82,8 @@ def audit(root, catalog=CATALOG):
             for key in ("model", "harness", "search_provider", "mode"):
                 if config.get(key) != manifest[key]:
                     errors.append("Receipt configuration mismatch: " + key)
+            if config.get("prediction_protocol", LEGACY_PROTOCOL) != manifest.get("prediction_protocol", LEGACY_PROTOCOL):
+                errors.append("Receipt prediction protocol mismatch")
             if config.get("clock_policy") != "process-clock+context-normalization-v1":
                 errors.append("Missing supported clock policy")
             outcome_path = case / "outcome.json"
@@ -89,7 +91,7 @@ def audit(root, catalog=CATALOG):
                 o = settle(q, load(outcome_path))
                 entry["reward"] = score(receipt["prediction"], q["options"], o["answer"])
                 counts["settled"] += 1
-                counts["diagnostic_correct"] += entry["reward"]
+                counts["diagnostic_correct"] += top_choice_correct(receipt["prediction"], q["options"], o["answer"])
             else:
                 errors.append("Missing outcome")
             counts["submitted"] += 1

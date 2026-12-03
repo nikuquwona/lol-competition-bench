@@ -143,7 +143,7 @@ def collect(root, output, catalog=CATALOG):
                         failed |= bool(load(result).get("exception_info"))
                     except (ValueError, OSError):
                         pass
-            attempts.append({"question_id": qid, "configuration": {k: data.get(k) for k in ("model", "harness", "search_provider", "mode")}, "status": "failed" if failed else "no submission", "started_at": data.get("started_at"), "run": rel})
+            attempts.append({"question_id": qid, "configuration": {k: data.get(k) for k in ("model", "harness", "search_provider", "mode", "prediction_protocol")}, "status": "failed" if failed else "no submission", "started_at": data.get("started_at"), "run": rel})
     return {
         "questions": sorted(catalog_questions.values(), key=lambda r: (r["question"]["as_of"], r["question"]["id"])),
         "rows": rows,
