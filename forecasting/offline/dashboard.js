@@ -1,0 +1,324 @@
+'use strict';
+const runs = JSON.parse(document.querySelector('#runs').textContent);
+const $ = id => document.getElementById(id);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => '&#'+c.charCodeAt(0)+';');
+const num = n => n == null ? '—' : n.toFixed(4);
+const pct = n => n == null ? '—' : +(n*100).toFixed(2)+'%';
+const pad = n => String(n).padStart(2,'0');
+const clock = n => n == null ? '—' : pad(Math.floor(n/60))+':'+pad(Math.floor(n%60));
+const when = v => (v || '').replace('T',' ').replace(/\.\d+/, '').replace(/Z$|[+]00:00$/,' UTC');
+const available = c => !!c.trace?.steps?.length;
+const paths = {
+  overview:'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',
+  review:'M4 5h16v14H4z M4 10h16 M10 10v9',
+  trace:'M2 12h5l3-9 4 18 3-9h5',
+  info:'M12 22a10 10 0 1 0 0-20 10 10 0 1 0 0 20 M12 11v5 M12 7v.4',
+  export:'M12 3v12 M7 10l5 5 5-5 M4 15v5h16v-5',
+  time:'M12 22a10 10 0 1 0 0-20 10 10 0 1 0 0 20 M12 6v6l4 2',
+  stack:'M2 7l10-5 10 5-10 5z M2 12l10 5 10-5 M2 17l10 5 10-5',
+  trophy:'M6 3h12v5c0 5-3 7-6 7s-6-2-6-7z M6 5H2c0 5 2 7 5 7 M18 5h4c0 5-2 7-5 7 M12 15v5 M7 21h10',
+  right:'M9 5l7 7-7 7', left:'M15 5l-7 7 7 7', down:'M5 9l7 7 7-7', close:'M5 5l14 14 M5 19 19 5',
+  check:'M4 12l5 5L20 6', sort:'M12 3v18 M5 14l7 7 7-7', user:'M12 13a5 5 0 1 0 0-10 5 5 0 1 0 0 10 M3 21q2-6 9-6t9 6',
+  search:'M17 10a7 7 0 1 0-14 0 7 7 0 1 0 14 0 M16 16l5 5',
+  copy:'M9 9h12v12H9z M15 6V3H3v12h3', play:'M6 3l14 9-14 9z',
+  bars:'M4 20v-6h3v6z M10.5 20V4h3v16z M17 20V9h3v11z',
+  cmd:'M4 6l6 6-6 6 M12 18h8', code:'M7 6l-6 6 6 6 M17 6l6 6-6 6 M14 4l-4 16',
+  read:'M4 3h11l5 5v13H4z M14 3v6h6 M8 13h8 M8 17h6'
+};
+const icon = (k,n=16) => `<svg aria-hidden="true" width="${n}" height="${n}" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="${paths[k]}"/></svg>`;
+const tags = {'Bilibili Gaming':'BLG','Dplus KIA':'DK','Gen.G Esports':'GEN','Karmine Corp':'KC','Invictus Gaming':'IG','Top Esports':'TES'};
+const short = name => tags[name] || name || '—';
+const colors = {BLG:'#71b1ff',DK:'#64e1bc',GEN:'#efc575',LYON:'#b294ff',IG:'#e7ecf2',TES:'#fa986a',T1:'#ff7683',KC:'#76d6fa'};
+const team = name => `<span class="team" title="${esc(name)}"><i style="--team:${colors[short(name)] || '#91a3b9'}"></i>${esc(short(name))}</span>`;
+const options = c => Object.entries(c.probabilities);
+const ranked = c => options(c).sort((a,b)=>b[1]-a[1]);
+const duel = c => options(c).length === 2;
+const matchName = c => duel(c) ? options(c).map(([k])=>short(k)).join(' vs ') : c.domain==='tournament' ? '八强夺冠' : c.event;
+const model = r => r.model==='deepseek-flash' ? 'DeepSeek Flash' : (r.model || '均匀概率');
+const harness = r => r.model ? [r.harness.charAt(0).toUpperCase()+r.harness.slice(1),r.version].filter(Boolean).join(' ') : 'Oracle';
+const identity = r => model(r)+' · '+harness(r);
+const pairs = {overview:'评测总览',review:'单题复盘',trace:'ATIF 轨迹'};
+const fields = {accuracy:'首选命中率', brier_reward:'Brier Reward', hybrid_log:'Hybrid Log', rubric:'Rubric'};
+const score = (field,v) => field==='accuracy'?pct(v):field==='rubric'&&v!=null?+v.toFixed(1)+'/100':num(v);
+const t0 = runs[0], year = t0.dataset.match(/^worlds-(\d{4})-pickems$/);
+const event = year ? year[1]+' 全球总决赛' : t0.dataset;
+const state = {page:'overview',run:0,q:0,tab:'task',step:0,tool:0,search:'',filter:'all',source:false};
+const run = ()=>runs[state.run], question = ()=>run().cases[state.q];
+const select = (id,label,items,current) => `<label class="choice">${icon('down',14)}<select id="${id}" aria-label="${label}">${items.map(([k,v])=>`<option value="${k}" ${k===current?'selected':''}>${esc(v)}</option>`).join('')}</select></label>`;
+const agentSelect = () => select('agent','选择模型与 Harness',runs.map((r,i)=>[i,identity(r)]),state.run);
+function status(c) {
+  const a=c.rewards.accuracy;
+  return a==null?'<span class="badge">待结算</span>':a===1?'<span class="badge hit">命中</span>':a>0?'<span class="badge">并列</span>':'<span class="badge miss">未命中</span>';
+}
+function leaderboard(r,i) {
+  const baseline=!r.model, n=r.cases.length;
+  const cells=Object.keys(fields).map(k=>{
+    const m=r.metrics[k];
+    const samples=x=>x.cases.map(c=>k==='rubric'?!!c.review:c.rewards[k]!=null).join();
+    const same=runs.filter(other=>m.mean!=null && samples(other)===samples(r));
+    const lead=k!=='rubric' && same.length===runs.length && same.length>1 && same.every(other=>other===r||other.metrics[k].mean<m.mean);
+    return `<td data-label="${k==='brier_reward'?'Brier':fields[k]}" class="number ${lead?'lead':''}">${score(k,m.mean)}${k==='rubric'&&m.mean!=null?'<span class="tiny">未校准</span>':''}</td>`;
+  }).join('');
+  return `<tr data-agent="${i}" class="${state.run===i?'active':''}">
+    <td><button class="identity" aria-pressed="${state.run===i}"><span class="mark ${baseline?'base':''}">${icon(baseline?'bars':'trace',21)}</span><b>${esc(model(r))}</b>${baseline?'<span class="badge">基线</span>':''}</button></td>
+    <td class="engine">${esc(harness(r))}</td>${cells}<td>${r.cases.filter(available).length} / ${n}</td></tr>`;
+}
+function versus(c,i) {
+  const [[a,p],[b,q]]=options(c);
+  const side=(name,chance,rev)=>`<div class="side ${rev?'reverse':''}">${team(name)}<span class="percent ${chance>.5?'fav':''}">${pct(chance)}</span></div>`;
+  return `<button data-case="${i}" class="duel" aria-label="复盘 ${esc(matchName(c))}">
+    <div class="matchup">${side(a,p,false)}
+      <span class="splitbar"><i class="${p>q?'pick':''}" style="width:${p*100}%"></i><i class="${q>p?'pick':''}" style="width:${q*100}%"></i></span>
+    ${side(b,q,true)}</div><div class="end"><b>${esc(short(c.winner))}</b>${status(c)}${icon('right',15)}</div></button>`;
+}
+function distribution(c) {
+  const largest=ranked(c)[0][1]||1;
+  return `<div class="distribution">${ranked(c).map(([name,v])=>`<div class="dist">${team(name)}<span class="track"><i class="${v===largest?'pick':''}" style="width:${100*v/largest}%"></i></span><b>${pct(v)}</b><span class="winner">${name===c.winner?icon('trophy',15):''}</span></div>`).join('')}</div>`;
+}
+function overview(){
+  const r=run(), all=r.cases.map((c,i)=>({c,i})), matches=all.filter(x=>duel(x.c)), multi=all.filter(x=>!duel(x.c));
+  const settled=all.filter(x=>x.c.winner).length, cutoff=new Set(all.map(x=>x.c.as_of));
+  const metricHead=Object.entries(fields).map(([k,v])=>`<th>${v}<small>${k==='rubric'?'分析简报':k==='hybrid_log'?'含市场参考':'已结算'} · ${Math.max(...runs.map(y=>y.metrics[k].n))} 题</small></th>`).join('');
+  const board=`<section class="panel board"><div class="scroll"><table><thead><tr><th>模型</th><th>Harness</th>${metricHead}<th>ATIF<small>轨迹覆盖</small></th></tr></thead>
+    <tbody>${runs.map(leaderboard).join('')}</tbody></table></div></section>`;
+  const matchCards=matches.length?`<section class="panel matches"><div class="row"><h3>系列赛胜负</h3><span class="muted">实际胜者　 /　 结果</span></div>${matches.map(({c,i})=>versus(c,i)).join('')}</section>`:'';
+  const fieldsMulti=multi.map(({c,i})=>`<button data-case="${i}" class="panel field"><span class="row"><strong>${esc(matchName(c))}概率</strong><span class="muted">${icon('trophy',14)} 实际胜者 ${icon('right',14)}</span></span>${distribution(c)}</button>`).join('');
+  return `<div class="hero"><div class="wrap"><div class="illustration">${$('art').innerHTML}</div>
+    <div class="heroText"><div class="eyebrow"><i></i>${year?'WORLDS  '+year[1]+'　/　PICK’EM':'LEAGUE OF LEGENDS'}</div>
+      <h1>${esc(event)}</h1><div class="facts"><span>${icon('stack')}${all.length} 道题 · ${settled} 已结算</span>
+      <span>${icon('time')}${cutoff.size===1?'资料截至 '+esc(when(r.cases[0].as_of)):'多个预测时点'}</span></div>
+    </div></div></div>
+    <div class="wrap dashboard"><div class="row heading"><h2>Agent 表现</h2><span class="muted">${r.reconstructed?'历史回放，仅供诊断':'按实际交卷时间记录'} </span></div>
+    ${board}
+    <div class="row heading"><h2>逐题预测</h2>${agentSelect()}</div>
+    <div class="panels ${matches.length&&multi.length?'both':''}">${matchCards}${fieldsMulti}</div>
+    <div class="foot">首选概率以亮色显示。并列命中按选项数平分，缺失参考的题目不计 Hybrid Log。</div></div>`;
+}
+
+function toolbar(c){
+  const controls=select('question','选择题目',run().cases.map((x,i)=>[i,matchName(x)]),state.q)+agentSelect();
+  return `<div class="toolbar row"><div class="crumb"><a href="#overview">${esc(event)}</a>${icon('right',14)}<h1>${esc(matchName(c))}</h1>${status(c)}</div><div class="controls">${controls}</div></div>`;
+}
+const textView=(html,raw)=>state.source?`<pre class="raw">${esc(raw)}</pre>`:`<div class="prose">${html}</div>`;
+const sourceToggle=()=>`<button class="quiet" data-action="source">${icon(state.source?'read':'code')}${state.source?'阅读模式':'查看原文'}</button>`;
+function verdict(v){
+  if(!v)return '<p class="empty">还没有盲审结果</p>';
+  return `<div class="judgehead"><div><strong>${esc(v.model)}</strong><p class="muted">每项取 ${v.samples.length} 次盲审多数票 · ${v.calibrated?'已校准':'尚未校准'}</p></div>
+    <b>${v.rubric} / 100</b></div>
+    ${v.criteria.map((criterion,i)=>`<details class="criterion" ${i===0?'open':''}><summary>
+      <span class="ordinal">${pad(i+1)}</span><b>${esc(criterion)}</b><strong>${v.points[i]} 分</strong>${icon('down',15)}</summary>
+      ${v.samples.map((row,j)=>`<div class="vote"><span class="badge ${row[i].pass_check?'hit':'miss'}">第 ${j+1} 票 · ${row[i].pass_check?'通过':'未通过'}</span>
+        ${textView(row[i].html,row[i].reason)}</div>`).join('')}</details>`).join('')}`;
+}
+function review(){
+  const c=question();
+  const tabs=[['task','赛前任务说明'],...(c.needs_brief?[['brief','分析简报'],['votes','盲审记录']]:[]),['json','预测文件']];
+  if(!tabs.some(t=>t[0]===state.tab))state.tab='task';
+  const article=()=>({
+    task:()=>textView(c.instruction_html,c.instruction),
+    brief:()=>textView(c.brief_html,c.brief),
+    votes:()=>verdict(c.review),
+    json:()=>`<pre class="raw">${esc(JSON.stringify({probabilities:c.probabilities},null,2))}</pre>`
+  })[state.tab]();
+  const compare=runs.map((other,i)=>{
+    const x=other.cases[state.q], v=ranked(x), tied=v.filter(z=>z[1]===v[0][1]).length;
+    return `<button data-run="${i}" class="agentChoice ${state.run===i?'selected':''}"><span>${esc(model(other))}<small>${esc(harness(other))}</small></span>
+      <b>${tied>1?'并列':esc(short(v[0][0]))}　${pct(v[0][1])}</b></button>`;
+  }).join('');
+  return `<div class="wrap">${toolbar(c)}<div class="columns">
+    <aside class="panel prediction"><div class="row"><h3>提交概率</h3><span class="muted">${icon('trophy',15)} 实际胜者</span></div>
+      ${distribution(c)}
+      <div class="points">${Object.entries(fields).map(([k,v])=>`<div><small>${v}</small><b>${score(k,k==='rubric'?c.review?.rubric:c.rewards[k])}</b></div>`).join('')}</div>
+      <h3>各配置首选</h3>${compare}
+      <div class="meta">交卷时间<br>${esc(when(c.submitted))} · ${c.before_cutoff?'窗口内':'窗口外'}</div>
+      <button class="primary" data-action="trace" ${available(c)?'':'disabled'}>${icon('trace',18)} ${available(c)?'查看 ATIF 轨迹':'暂无 ATIF 轨迹'}</button>
+    </aside>
+    <article class="panel reading"><div class="row paperHead"><div class="tabs" id="tabs">
+      ${tabs.map(([key,name])=>`<button class="${key===state.tab?'on':''}" data-tab="${key}">${name}</button>`).join('')}</div>
+      ${state.tab==='json'?'':sourceToggle()}</div>
+    <section id="detail">${article()}</section></article>
+  </div></div>`;
+}
+
+const failed=s=>s.tools.some(t=>t.code!=null&&t.code!==0);
+const toolText=t=>typeof t.args?.cmd==='string'?t.args.cmd:JSON.stringify(t.args,null,2);
+function stepName(s,last){
+  if(s.caption)return s.caption;
+  if(s.source==='user')return '赛前任务说明';
+  if(!s.tools.length)return last?'最终答复':'Agent 消息';
+  const cmd=s.tools.map(toolText).join('\n');
+  if(failed(s))return '命令执行失败';
+  if(/apply_patch|>\s*\/app|write_text\(/.test(cmd))return '写入交付文件';
+  if(/prediction\.json|brief\.md/.test(cmd))return '检查交付文件';
+  if(/question\.json|README\.md/.test(cmd))return '读取题面与证据';
+  if(/import (scipy|numpy|sklearn)/.test(cmd))return '检查分析环境';
+  if(/math\.comb|\bbo5\b/i.test(cmd))return '换算系列赛概率';
+  if(/simulate|champion|finalist/i.test(cmd))return '模拟淘汰赛';
+  if(/blue_gd15/.test(cmd))return '分析前期经济差';
+  if(/games\.jsonl/.test(cmd))return '统计历史对局';
+  if(/^python/.test(cmd))return '运行 Python 分析';
+  return cmd.split('\n')[0].slice(0,36) || s.tools[0].name;
+}
+function rowsFor(t){
+  const q=state.search.trim().toLowerCase();
+  return t.steps.filter(s=>{
+    if(state.filter==='fail'&&!failed(s)||state.filter==='tools'&&!s.tools.length)return false;
+    if(!q)return true;
+    return [s.id,stepName(s,s===t.steps.at(-1)),s.message,...s.tools.flatMap(a=>[toolText(a),a.output])].join('\n').toLowerCase().includes(q);
+  });
+}
+function codeLines(value){
+  const syntax=/("[^"\n]*"|'[^'\n]*'|#.*$|\b(?:from|import|as|if|else|for|in|with|def|return|try|except|python3?|print|assert|open|cat|head|wc)\b|\b\d+(?:\.\d+)?\b)/g;
+  const color=line=>line.split(syntax).map((part,i)=>{
+    if(i%2===0)return esc(part);
+    const tone=/^['"]/.test(part)?'string':/^\d/.test(part)?'digit':part.startsWith('#')?'comment':'keyword';
+    return '<i class="'+tone+'">'+esc(part)+'</i>';
+  }).join('');
+  return value.split('\n').map(line=>`<span>${color(line)}</span>`).join('');
+}
+function toolCard(s){
+  const t=s.tools[state.tool],cmd=toolText(t),output=t.output;
+  const exit=t.code==null?'':`<span class="badge ${t.code?'miss':'hit'}">exit ${t.code}</span>`;
+  return `${s.tools.length>1?`<div class="toggle tools">${s.tools.map((a,j)=>`<button class="${j===state.tool?'on':''}" data-tool="${j}">调用 ${j+1}${a.code?' · 失败':''}</button>`).join('')}</div>`:''}
+    <div class="terminal">
+      <div class="row"><span>${icon('cmd')} ${esc(t.name)}</span><button class="quiet" id="copy" data-action="copy">${icon('copy',14)} 复制命令</button></div>
+      <pre class="code" id="code">${codeLines(cmd)}</pre>
+      <div class="row"><b>工具返回</b>${exit}</div>
+      <pre class="out">${esc(output.split(/^(?:Output:)\n/m).slice(-1)[0].trimEnd() || '无标准输出')}</pre>
+    </div>
+    <details class="more"><summary>调用参数与原始返回</summary><pre class="raw">${esc(JSON.stringify({tool_call_id:t.ref,arguments:t.args},null,2))}\n\n${esc(output)}</pre></details>`;
+}
+function tracePanels(){
+  const t=question().trace,rows=rowsFor(t);
+  if(!rows.length){
+    $('steps').innerHTML='<p class="empty">没有符合条件的步骤</p>';
+    $('inspector').innerHTML='<div class="empty">试试其他关键词或筛选条件<br><button data-filter="all" class="quiet">清除筛选</button></div>';
+    return;
+  }
+  let idx=rows.findIndex(s=>s.id===state.step);
+  if(idx<0){idx=0;state.step=rows[0].id;state.tool=0}
+  const s=rows[idx],name=x=>stepName(x,x===t.steps.at(-1));
+  if(state.filter==='fail'&&!s.tools[state.tool]?.code)state.tool=s.tools.findIndex(z=>z.code);
+  $('steps').innerHTML=rows.map(x=>`<button class="step ${x.id===s.id?'active':''}" data-step="${x.id}"><span class="idx ${failed(x)?'error':''}">${pad(x.id)}</span><span>${esc(name(x))}</span><time>${clock(x.elapsed)}</time></button>`).join('');
+  const item=$('steps').querySelector('.active'),list=$('steps');
+  const b=item.getBoundingClientRect(),a=list.getBoundingClientRect();
+  if(b.top<a.top||b.bottom>a.bottom)list.scrollTop+=b.top-a.top-(a.height-b.height)/2;
+  if(b.left<a.left||b.right>a.right)list.scrollLeft+=b.left-a.left-(a.width-b.width)/2;
+  const tok=s.tokens, hasMsg=!!s.message;
+  $('inspector').innerHTML=`<div class="row paperHead">
+    <div class="stepTitle"><span class="badge">#${pad(s.id)}</span><h2>${esc(name(s))}</h2></div>
+    ${hasMsg?sourceToggle():''}</div>
+    <div class="inspectBody"><div class="inspectTime">${esc(when(s.time))} ${tok.completion_tokens!=null?' · 输入 '+Number(tok.prompt_tokens||0).toLocaleString()+' / 输出 '+Number(tok.completion_tokens).toLocaleString()+' tokens':''}</div>
+    ${hasMsg?textView(s.html,s.message):''}
+    ${s.tools.length?toolCard(s):''}
+    ${(s.observations||[]).map(o=>`<pre class="raw">${esc(o)}</pre>`).join('')}</div>
+    <div class="row stepNav"><button class="quiet" data-move="-1" ${idx?'':'disabled'}>${icon('left')} 上一步</button>
+    <span>${idx+1} / ${rows.length}</span>
+    <button class="quiet" data-move="1" ${idx<rows.length-1?'':'disabled'}>下一步 ${icon('right')}</button></div>`;
+}
+function trace(){
+  const c=question(),t=c.trace;
+  if(!available(c))return `<div class="wrap">${toolbar(c)}<section class="panel empty">本次配置没有记录 ATIF 轨迹。<br><button class="quiet" data-action="review">查看单题复盘</button></section></div>`;
+  const calls=t.steps.flatMap(s=>s.tools),duration=t.steps.at(-1).elapsed;
+  return `<div class="wrap">${toolbar(c)}
+    <div class="traceInfo row"><div class="facts">
+      <span>${icon('time')} ${duration==null?'—':duration.toFixed(1)+' s'}</span>
+      <span>模型请求 <b>${c.calls}</b></span><span>工具调用 <b>${calls.length}</b></span>
+      <span>非零退出 <b>${calls.filter(x=>x.code).length}</b></span>
+    </div><button data-action="result" class="quiet">查看最终交付 ${icon('right')}</button></div>
+    <div class="columns"><aside class="panel timeline">
+      <div class="search">${icon('search',17)}<input id="search" type="search" value="${esc(state.search)}" placeholder="搜索消息、命令或返回值" aria-label="搜索轨迹"></div>
+      <div id="filters" class="toggle">${[['all','全部'],['tools','工具调用'],['fail','只看失败']].map(([k,v])=>`<button data-filter="${k}" class="${state.filter===k?'on':''}">${v}</button>`).join('')}</div>
+      <div id="steps"></div>
+      ${t.highlight?'<button data-action="highlight" class="quiet highlight">定位关键步骤 '+icon('right')+'</button>':''}
+      <div class="meta">${esc(t.schema)} · ↑ ↓ 切换步骤<br>${esc(t.session)}</div>
+    </aside>
+    <article class="panel reading" id="inspector"></article></div>
+    <div class="foot">步骤标题为导读。以非零退出码标记工具报错，保留原始步骤号和调用记录。已省略系统提示、运行环境消息和私有推理。</div>
+  </div>`;
+}
+
+function draw(){
+  $('nav').innerHTML=Object.entries(pairs).map(([k,v])=>`<a href="#${k}" ${state.page===k?'aria-current="page"':''}>${icon(k,17)}${v}</a>`).join('');
+  $('app').innerHTML=({overview,review,trace})[state.page]();
+  if(state.page==='trace'&&available(question()))tracePanels();
+  document.title=pairs[state.page]+' · '+(state.page==='overview'?event:matchName(question()))+' · LoL Bench';
+}
+function reset(){
+  Object.assign(state,{step:0,tool:0,filter:'all',search:'',source:false});
+}
+function go(page){
+  state.page=page;
+  reset();
+  if(page==='trace'&&!available(question())){
+    const withTrace=runs.findIndex(x=>available(x.cases[state.q]));
+    if(withTrace>=0)state.run=withTrace;
+  }
+  draw();window.scrollTo(0,0);
+}
+function move(by){
+  const rows=rowsFor(question().trace), next=rows[rows.findIndex(s=>s.id===state.step)+by];
+  if(next){state.step=next.id;state.tool=0;tracePanels()}
+}
+$('app').addEventListener('change',e=>{
+  if(e.target.id==='agent')state.run=+e.target.value;
+  else if(e.target.id==='question')state.q=+e.target.value;
+  else return;
+  reset();draw();
+});
+$('app').addEventListener('input',e=>{
+  if(e.target.id==='search'){state.search=e.target.value;state.step=state.tool=0;tracePanels()}
+});
+$('app').addEventListener('click',async e=>{
+  const el=e.target.closest('button, tr[data-agent]');
+  if(!el)return;
+  const d=el.closest('tr[data-agent]')?.dataset||el.dataset;
+  if(d.agent!=null||d.run!=null){state.run=Number(d.agent??d.run);reset();draw()}
+  if(d.case!=null){state.q=+d.case;state.tab='task';location.hash='review'}
+  if(d.tab){state.tab=d.tab;state.source=false;draw()}
+  if(d.action==='highlight'){reset();state.step=question().trace.highlight;draw()}
+  if(d.action==='source'){state.source=!state.source;draw()}
+  if(d.action==='result'){state.tab=question().brief?'brief':'json';location.hash='review'}
+  if(['review','trace'].includes(d.action))location.hash=d.action;
+  if(d.step){state.step=+d.step;state.tool=0;tracePanels()}
+  if(d.tool!=null){state.tool=+d.tool;tracePanels()}
+  if(d.filter){
+    if(!$('filters').contains(el))state.search='';
+    state.filter=d.filter;state.tool=state.step=0;draw();
+  }
+  if(d.move)move(+d.move);
+  if(d.action==='copy'){
+    const s=question().trace.steps.find(x=>x.id===state.step);
+    try{await navigator.clipboard.writeText(toolText(s.tools[state.tool]));el.textContent='已复制'}
+    catch{const selection=window.getSelection();selection.selectAllChildren($('code'));el.textContent='已选中，请复制'}
+  }
+});
+document.addEventListener('keydown',e=>{
+  if(state.page!=='trace'||!available(question())||$('help').open||e.target.closest('input,select,button,summary')||e.ctrlKey||e.metaKey||e.altKey)return;
+  if(['ArrowUp','ArrowDown'].includes(e.key)){e.preventDefault();move(e.key==='ArrowDown'?1:-1)}
+});
+$('rules').innerHTML=icon('info')+'<span>评分说明</span>';
+$('close').innerHTML=icon('close',20);
+$('close').onclick=()=>$('help').close();
+$('rules').onclick=()=>{
+  $('explain').innerHTML=`<p>数据集 <code>${esc(t0.dataset)}</code> · ${esc(t0.snapshot)}</p>
+  <p>${t0.reconstructed?'这批数据是赛后重建的历史回放，模型可能记得结果。仅用于诊断，不能据此给出正式排名。':'按实际交卷时间记录，尚未结算的题不计入赛果指标。'}</p>
+  <h3>首选命中率</h3><p>实际胜者是概率最高的选项时得 1 分。若有 k 个选项并列第一且包含胜者，得 1/k 分。均匀概率基线每题平分概率。</p>
+  <h3>Brier Reward</h3><p>衡量预测概率与实际赛果的接近程度，越高越好。计算方式为 1 − ½ Σ (pᵢ − yᵢ)²。</p>
+  <h3>Hybrid Log</h3><p>真实赛果占 ${pct(t0.policy.lambda)}，隐藏的赛前市场分布占 ${pct(1-t0.policy.lambda)}。对数分数越接近零越好，没有可靠参考的题目留空。</p>
+  <h3>Rubric</h3><p>只评任务要求的匿名简报。五项各 20 分，按三次盲审的逐项多数票计分。未经人工校准的裁判结果仅用于诊断。</p>
+  <h3>ATIF</h3><p>展示可观测的操作、工具结果和时间，轨迹长短不影响分数。不同配置的各项指标按有效样本独立取均值。</p>`;
+  $('help').showModal();
+};
+$('export').innerHTML=icon('export')+'<span>导出结果</span>';
+$('export').onclick=()=>{
+  const clean=JSON.stringify(runs,(key,v)=>['trace','html','instruction_html','brief_html'].includes(key)?undefined:v,2);
+  const link=document.createElement('a');link.href=URL.createObjectURL(new Blob([clean],{type:'application/json'}));
+  link.download='summary.json';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000);
+};
+function route(){
+  const page=location.hash.slice(1);
+  go(Object.hasOwn(pairs,page)?page:document.body.dataset.start);
+}
+window.addEventListener('hashchange',route);
+route();

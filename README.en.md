@@ -30,7 +30,7 @@ uv pip install --python .venv/bin/python harbor==0.25.0 harbor-rewardkit==0.2.4
   --judge deepseek/deepseek-v4-pro --compare .work/uniform
 ```
 
-Open `.work/flash/dashboard.html` to compare forecasts, criterion votes and observable ATIF actions. Read `summary.json` for structured results. Inspect local reports before sharing model output. Keep raw inference logs private.
+Open `.work/flash/dashboard.html` for comparisons, forecasts and blind review. Open `ATIF.html` directly to search recorded calls, inspect outputs and filter failures. Both pages work offline. Toggle between Markdown and source text for instructions, briefs, judge comments and agent messages. The structured export `summary.json` preserves original text. Inspect local reports before sharing model output. Keep raw inference logs private.
 
 ## Delayed outcomes
 

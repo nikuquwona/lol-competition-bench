@@ -74,6 +74,7 @@ jobs:
         with:
           python-version: '3.12'
       - run: |
+          pip install "markdown-it-py>=4,<5"
           python -m unittest discover -s tests
 
       - if: matrix.cli == 'cursor' && inputs.mode == 'smoke'

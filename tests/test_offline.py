@@ -11,10 +11,40 @@ from unittest.mock import patch
 from forecasting.core import load, write_once
 from forecasting.offline import jobs, scoring, review
 from forecasting.offline.dataset import DEFAULT, POLICY, freeze, digest, check_evidence
-from forecasting.offline.report import collect, report
+from forecasting.offline.report import collect, prose, report, trace_view
 
 
 class FiveTasks(unittest.TestCase):
+    def test_markdown_renders_without_active_html(self):
+        html = prose("# 赛前任务说明\n\n- **胜率**\n- `brief.md`"
+                     "\n\n|A|B|\n|-|-|\n|1|2|\n\n<script>bad()</script>\n"
+                     "[bad](javascript:alert(0)) ![remote](https://example.org/x.png)")
+        for tag in ["<h1>赛前任务说明</h1>", "<li>", "<strong>胜率</strong>", "<code>brief.md</code>", "<table>"]:
+            self.assertIn(tag, html)
+        for unsafe in ["<script>", "<img ", 'href="javascript:']:
+            self.assertNotIn(unsafe, html)
+
+    def test_parallel_calls_keep_messages_and_matching_outputs(self):
+        trial = self.tmp / "trial"
+        steps = [
+            dict(step_id=1, source="system", message="private"),
+            dict(step_id=2, source="user", message="<environment_context>private</environment_context>"),
+            dict(step_id=3, source="agent", message="**公开消息**", reasoning_content="private",
+                 tool_calls=[dict(tool_call_id=k, function_name="exec_command", arguments={"cmd": k})
+                             for k in ("first", "second")],
+                 observation={"results": [
+                     dict(source_call_id="second", content="Exit code: 1\nOutput:\nfailed"),
+                     dict(source_call_id="first", content="**literal**\n" + "A" * 3500)]}),
+        ]
+        write_once(trial / "agent/trajectory.json", dict(schema_version="ATIF-v1.7", steps=steps))
+        trace = trace_view(trial)
+        self.assertNotIn("private", str(trace))
+        row, = trace["steps"]
+        self.assertIn("<strong>公开消息</strong>", row["html"])
+        first, second = row["tools"]
+        self.assertEqual(first["output"], "**literal**\n" + "A" * 3500)
+        self.assertEqual(second["code"], 1)
+
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)

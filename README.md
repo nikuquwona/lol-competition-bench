@@ -30,7 +30,7 @@ uv pip install --python .venv/bin/python harbor==0.25.0 harbor-rewardkit==0.2.4
   --judge deepseek/deepseek-v4-pro --compare .work/uniform
 ```
 
-打开 `.work/flash/dashboard.html` 查看概率、逐项评语、ATIF 动作和配置对比。机器可读结果在同目录的 `summary.json`。看板是本地文件，包含模型输出，分享前请检查内容。原始模型日志保留在本地。
+打开 `.work/flash/dashboard.html` 查看配置对比、逐题概率与盲审记录。`ATIF.html` 直接进入轨迹页，可以搜索命令和返回值、筛选失败调用。题面、简报、裁判评语和 Agent 消息都支持 Markdown 阅读与原文切换。两个页面均可离线单独打开，`summary.json` 保留原始文本。看板是本地文件，包含模型输出，分享前请检查内容。原始模型日志保留在本地。
 
 ## 等赛果再结算
 

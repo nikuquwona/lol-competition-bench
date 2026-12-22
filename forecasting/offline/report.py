@@ -1,7 +1,12 @@
 """Self-contained report. The model gateway journal and hidden reference prices stay private."""
+from collections import defaultdict
+from datetime import datetime
 import json
+import re
 from pathlib import Path
 from statistics import fmean
+
+from markdown_it import MarkdownIt
 
 from forecasting.core import load
 from forecasting.dashboard import safe_json
@@ -10,23 +15,52 @@ from forecasting.offline.jobs import sealed
 from forecasting.offline.scoring import read_submission
 
 
+ASSETS = Path(__file__).parent
+# Model output is untrusted. Images would cause network activity on page load.
+_markdown = (MarkdownIt("commonmark", {"html": False, "breaks": True})
+             .enable(["table", "strikethrough"]).disable("image"))
+_markdown.validateLink = lambda url: url.lower().startswith(("https://", "http://"))
+
+
+def prose(text):
+    return _markdown.render(text or "")
+
+
 def trace_view(trial):
     path = trial / "agent/trajectory.json"
     if not path.exists():
         return None
     trace = load(path)
     steps = []
+    start = next((datetime.fromisoformat(s["timestamp"]) for s in trace["steps"] if s.get("timestamp")), None)
     for step in trace["steps"]:
         # Keep observable actions, not private reasoning or raw system messages.
-        if step["source"] == "system":
+        message = step.get("message")
+        if step["source"] == "system" or (step["source"] == "user" and isinstance(message, str)
+                                          and message.strip().startswith("<environment_context>")):
             continue
         row = {"id": step["step_id"], "source": step["source"], "time": step.get("timestamp")}
-        if step.get("tool_calls"):
-            row["tools"] = [dict(name=c["function_name"], args=c["arguments"]) for c in step["tool_calls"]]
-            row["observations"] = [str(x.get("content", ""))[:3000]
-                                   for x in (step.get("observation") or {}).get("results", [])]
-        elif isinstance(step.get("message"), str):
-            row["message"] = step["message"][:3000]
+        if start and row["time"]:
+            row["elapsed"] = (datetime.fromisoformat(row["time"]) - start).total_seconds()
+        if isinstance(message, str) and message:
+            row.update(message=message, html=prose(message))
+        row["tokens"] = {k: v for k, v in (step.get("metrics") or {}).items()
+                         if k in {"prompt_tokens", "completion_tokens", "cached_tokens"}}
+        # A parallel tool call can return out of order or have several result chunks.
+        outputs = defaultdict(list)
+        for result in (step.get("observation") or {}).get("results", []):
+            content = result.get("content", "")
+            outputs[result.get("source_call_id")].append(
+                content if isinstance(content, str) else json.dumps(content, ensure_ascii=False))
+        row["tools"] = []
+        for call in step.get("tool_calls", []):
+            cid = call.get("tool_call_id")
+            output = "\n".join(outputs.pop(cid, []))
+            code = re.search(r"(?m)^(?:Process exited with code |Exit code: )(-?\d+)\s*$", output)
+            row["tools"].append(dict(name=call["function_name"], args=call["arguments"], ref=cid,
+                                     output=output, code=int(code[1]) if code else None))
+        if outputs:
+            row["observations"] = [s for chunks in outputs.values() for s in chunks]
         steps.append(row)
     return dict(session=trace.get("session_id"), schema=trace["schema_version"], steps=steps)
 
@@ -81,9 +115,30 @@ def report(root, compare=()):
     summary = [{**run, "cases": [{k: v for k, v in case.items() if k != "trace"} for case in run["cases"]]}
                for run in runs]
     (root / "summary.json").write_text(json.dumps(summary, indent=2, ensure_ascii=False, allow_nan=False) + "\n")
-    template = Path(__file__).with_name("dashboard.html").read_text()
+    # The JSON export and sealed files retain the original Markdown.
+    for directory, run in zip([root, *compare], runs):
+        # Optional human timeline captions are scoped to an exact ATIF session.
+        notes_path = directory / "trace_notes.json"
+        notes = load(notes_path) if notes_path.exists() else {}
+        for case in run["cases"]:
+            trace = case["trace"]
+            if trace and trace["session"] in notes:
+                note = notes[trace["session"]]
+                trace["highlight"] = note.get("highlight")
+                for step in trace["steps"]:
+                    step["caption"] = note.get("titles", {}).get(str(step["id"]))
+            case["instruction_html"] = prose(case["instruction"])
+            case["brief_html"] = prose(case["brief"])
+            for sample in (case["review"] or {}).get("samples", []):
+                for vote in sample:
+                    vote["html"] = prose(vote["reason"])
+    template = (ASSETS / "dashboard.html").read_text()
+    for name in ("dashboard.css", "dashboard.js", "trophy.svg"):
+        template = template.replace("{{" + name + "}}", (ASSETS / name).read_text())
+    page = template.replace("__RUNS__", safe_json(runs))
     output = root / "dashboard.html"
-    output.write_text(template.replace("__RUNS__", safe_json(runs)))
+    output.write_text(page)
+    (root / "ATIF.html").write_text(page.replace('data-start="overview"', 'data-start="trace"', 1))
     return output
 
 

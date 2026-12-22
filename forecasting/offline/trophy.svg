@@ -1,0 +1,57 @@
+<svg aria-hidden="true" viewBox="0 0 650 220" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="edge" x1="0" y1="0" x2=".75" y2="1">
+      <stop stop-color="#efffd0"/><stop offset=".4" stop-color="#a7d07a"/><stop offset=".8" stop-color="#275047"/><stop offset="1" stop-color="#acddb1"/>
+    </linearGradient>
+    <linearGradient id="dark" x2=".15" y2="1">
+      <stop stop-color="#507657"/><stop offset=".55" stop-color="#19362b"/><stop offset="1" stop-color="#5c976d"/>
+    </linearGradient>
+    <linearGradient id="facet" x2=".95" y2=".37">
+      <stop stop-color="#405d41"/><stop offset=".52" stop-color="#9dcf82"/><stop offset="1" stop-color="#e6ffad"/>
+    </linearGradient>
+    <radialGradient id="mist"><stop stop-color="#a5e660" stop-opacity=".27"/><stop offset="1" stop-color="#409773" stop-opacity="0"/></radialGradient>
+    <pattern id="points" width="18" height="18" patternUnits="userSpaceOnUse">
+      <circle cx="1" cy="1" r=".8" fill="#c3fd90" opacity=".23"/>
+    </pattern>
+    <g id="wing">
+      <path d="M-48 -35 -112 -61 -92 -22 -29 14 -16 11Z" fill="url(#edge)"/>
+      <path d="M-112 -61 -71 -16 -29 14 -92 -22Z" fill="url(#dark)"/>
+      <path d="M-47 -16 -90 -35 -78 -19 -32 9Z" fill="#0b1a17"/>
+      <path d="M-97 -13 -34 20 -14 32 -69 16Z" fill="url(#dark)"/>
+      <path d="M-97 -13 -34 20 -14 32 -60 9Z" fill="url(#facet)"/>
+      <path d="M-61 -63 -28 -48 -7 39 -42 0Z" fill="url(#dark)"/>
+      <path d="M-61 -63 -47 -52 -30 -3 -7 39 -42 0Z" fill="url(#edge)"/>
+      <path d="M-48 -52 -27 -47 -16 15 -30 -3Z" fill="url(#facet)"/>
+      <path d="M-48 -52 -30 -3 -16 15 -21 0Z" fill="#284d39"/>
+      <path d="M-38 66 -14 40 -8 31 0 39 0 66Z" fill="url(#dark)"/>
+      <path d="M-38 66 -14 40 0 38 -18 64Z" fill="url(#edge)"/>
+    </g>
+    <g id="ray" stroke="#aade88" fill="none">
+      <path d="M-254 0H-116M-227 26h90l48 34h30M-303 13h149l37-37M-144-1l-74-74h-70M-131-6l-112-112M-273 70h104l34-33h32" opacity=".22"/>
+      <path d="M-209-1h36M-138 26h-11M-156 13h-9M-217-75h12" opacity=".88" stroke-width="2"/>
+      <path d="M-180 71h-29m21-46h-24m89-4h-12" stroke-width="3" opacity=".4"/>
+      <circle cx="-120" cy="-21" r="2" fill="#ddffa7"/><circle cx="-169" cy="70" r="2"/>
+    </g>
+  </defs>
+  <ellipse cx="371" cy="105" rx="297" ry="157" fill="url(#mist)"/>
+  <rect width="650" height="220" fill="url(#points)"/>
+  <g transform="translate(373 106)">
+    <g fill="none" stroke="#bdec9c">
+      <circle r="122" opacity=".23" stroke-dasharray="1 6"/><circle r="101" opacity=".26"/>
+      <circle r="94" opacity=".22" stroke-dasharray="1 3"/><circle r="84" opacity=".14"/>
+      <path d="M-153 0 0 -153 153 0 0 153Z M-166 0 0-166 166 0 0 166Z" opacity=".16"/>
+      <path d="M-75 67A101 101 0 0 0-40 93M75 67A101 101 0 0 1 40 93" stroke-width="2" opacity=".65"/>
+    </g>
+    <use href="#ray"/><use href="#ray" transform="scale(-1 1)"/>
+    <g transform="translate(0 4) scale(1.05)">
+      <use href="#wing"/><use href="#wing" transform="scale(-1 1)"/>
+      <path d="M-28-55 0-45 28-55 11 33 0 43 -11 33Z" fill="#10261e" stroke="#84ae65"/>
+      <path d="M0-71 20-43 0 31 -20-43Z" fill="url(#facet)"/>
+      <path d="M0-71 20-43 0-14Z" fill="#daff9a"/><path d="M0-71 -20-43 0-14Z" fill="#a8e170"/>
+      <path d="M20-43 0-14 0 31Z" fill="url(#dark)"/>
+      <path d="M0 -55 8-41 0-28 -8-41Z" fill="#244932"/>
+      <path d="M-40 65H40L48 75H-48Z" fill="url(#facet)"/><path d="M-47 76H47V80H-47Z" fill="#618d5c"/>
+      <path d="M-47 75H47M-29 64H29" stroke="#e6ffb2"/>
+    </g>
+  </g>
+</svg>
