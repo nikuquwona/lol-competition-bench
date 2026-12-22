@@ -1,0 +1,19 @@
+{
+  "id": "w2024-q1-lng-wbg-series",
+  "dataset": "worlds-classics",
+  "event": "2024 八强赛 · LNG vs WBG · 系列赛",
+  "category": "series_winner",
+  "question": "全球总决赛八强赛，LNG Esports 与 Weibo Gaming 进行 BO5。哪支队伍能赢下系列赛？",
+  "options": [
+    "LNG Esports",
+    "Weibo Gaming"
+  ],
+  "as_of": "2024-10-17T00:00:00Z",
+  "cutoff": "2024-10-17T00:00:00Z",
+  "source": "https://lolesports.com/en-US/news/worlds-2024-primer",
+  "resolution_rule": "先赢下三局的队伍获胜。",
+  "dimensions": {
+    "phase": "pre_series",
+    "subject": "team"
+  }
+}

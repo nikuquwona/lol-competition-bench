@@ -1,0 +1,14 @@
+{
+  "question_id": "w2025-f-kt-t1-series",
+  "observed_at": "2025-11-08T12:00:00Z",
+  "bucket_seconds": 10800,
+  "p": {
+    "T1": 0.615,
+    "KT Rolster": 0.385
+  },
+  "sources": [
+    "https://data-api.polymarket.com/v2/prices-history?token_id=82202994941777288823087700378947997402758931782856358751785693028970403111094&as_of=1762646400",
+    "https://data-api.polymarket.com/v2/prices-history?token_id=21928411324732060351328293795821838781086743329564236644854241434360849707164&as_of=1762646400"
+  ],
+  "status": "retrospective_sample_only"
+}

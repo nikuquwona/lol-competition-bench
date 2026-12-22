@@ -1,0 +1,14 @@
+{
+  "question_id": "w2025-q2-cfo-kt-series",
+  "observed_at": "2025-10-28T12:00:00Z",
+  "bucket_seconds": 10800,
+  "p": {
+    "KT Rolster": 0.605,
+    "CTBC Flying Oyster": 0.395
+  },
+  "sources": [
+    "https://data-api.polymarket.com/v2/prices-history?token_id=57971545018052655418847580339303127675734777757293431484047438430348690742694&as_of=1761696000",
+    "https://data-api.polymarket.com/v2/prices-history?token_id=95537834107441783738337417305294727690475686915176444348033281288173705949403&as_of=1761696000"
+  ],
+  "status": "retrospective_sample_only"
+}

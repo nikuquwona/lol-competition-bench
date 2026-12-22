@@ -1,0 +1,14 @@
+{
+  "question_id": "w2025-q1-gen-hle-series",
+  "observed_at": "2025-10-27T12:00:00Z",
+  "bucket_seconds": 10800,
+  "p": {
+    "Gen.G": 0.815,
+    "Hanwha Life Esports": 0.185
+  },
+  "sources": [
+    "https://data-api.polymarket.com/v2/prices-history?token_id=34463510423816939895688551347929790518894810445538018431862081920548832406670&as_of=1761609600",
+    "https://data-api.polymarket.com/v2/prices-history?token_id=85893772637946953298152723753430224292517929961340829918511899425317682471884&as_of=1761609600"
+  ],
+  "status": "retrospective_sample_only"
+}

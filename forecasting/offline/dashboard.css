@@ -146,3 +146,6 @@ dialog>.row{padding:18px 22px;border-bottom:1px solid var(--line)}#explain{paddi
  .stepTitle h2{font-size:15px}.inspectTime{font-size:11px}.code,.out{font-size:12px;padding:10px;max-height:310px}.code span:before{margin-right:10px}
  .traceInfo .facts span{white-space:nowrap}.foot{font-size:11px}
 }
+
+.caseTitle{grid-column:1/-1;text-align:left;font-size:13px;color:var(--muted);font-weight:600}
+.duel:has(.caseTitle){row-gap:6px}

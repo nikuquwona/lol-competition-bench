@@ -10,7 +10,7 @@ import tempfile
 from forecasting.cli import now
 from forecasting.core import load, write_once, stamp, settle
 from forecasting.native import AGENTS, adapter_args, ROOT
-from forecasting.offline.dataset import freeze, build_task, hashes, digest
+from forecasting.offline.dataset import freeze, build_task, hashes, digest, question_bank
 from forecasting.offline.scoring import read_submission, grade
 
 
@@ -124,7 +124,7 @@ def sealed(root):
 def regrade(root, source, workers):
     """Settle only from sealed artifacts, including when only some outcomes exist."""
     manifest, receipts = sealed(root)
-    bank = source.parents[1] / "forecasting" / manifest["dataset"]
+    bank = question_bank(source, manifest["dataset"])
     settings = {}
     for key, item in manifest["items"].items():
         bundle = root / "frozen" / key

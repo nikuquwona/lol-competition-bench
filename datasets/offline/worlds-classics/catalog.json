@@ -1,0 +1,311 @@
+{
+  "dataset": "worlds-classics",
+  "snapshot": "worlds-classics-v1",
+  "reconstructed": true,
+  "evidence_format": "match-log-v1",
+  "evidence_sha256": "147f83d9813191a59f43f57ab4c3f9d1138313b6c2ff4dddd9db49ae66b39562",
+  "tasks": [
+    {
+      "slug": "w2024-q1-lng-wbg-series",
+      "domain": "sample",
+      "pool": "2024",
+      "series": "Q1",
+      "teams": [
+        "LNG Esports",
+        "Weibo Gaming"
+      ],
+      "brief": "瑞士轮的晋级路径能在多大程度上说明这组对阵的实力差距？",
+      "target_start": "2024-10-17T12:16:56+00:00"
+    },
+    {
+      "slug": "w2024-q2-blg-hle-series",
+      "domain": "roster",
+      "pool": "2024",
+      "series": "Q2",
+      "teams": [
+        "Bilibili Gaming",
+        "Hanwha Life Esports"
+      ],
+      "brief": "从野区对位切入，阵容选择会怎样影响你对双方的判断？",
+      "target_start": "2024-10-18T12:14:53+00:00"
+    },
+    {
+      "slug": "w2024-q3-t1-tes-series",
+      "domain": "rematch",
+      "pool": "2024",
+      "series": "Q3",
+      "teams": [
+        "T1",
+        "Top Esports"
+      ],
+      "brief": "如何把双方瑞士轮的直接交手纳入 BO5 判断？",
+      "target_start": "2024-10-19T12:15:26+00:00"
+    },
+    {
+      "slug": "w2024-q4-fly-gen-series",
+      "domain": "objectives",
+      "pool": "2024",
+      "series": "Q4",
+      "teams": [
+        "FlyQuest",
+        "Gen.G"
+      ],
+      "brief": "比较两队争取地图资源的表现。这些资源的差距如何影响胜算？",
+      "target_start": "2024-10-20T12:16:21+00:00"
+    },
+    {
+      "slug": "w2024-sf1-blg-wbg-series",
+      "domain": "draft",
+      "pool": "2024",
+      "series": "SF1",
+      "teams": [
+        "Bilibili Gaming",
+        "Weibo Gaming"
+      ],
+      "brief": "比较双方在选禁上的偏好，哪个位置最可能改变系列赛走向？",
+      "target_start": "2024-10-26T12:22:30+00:00"
+    },
+    {
+      "slug": "w2024-sf2-gen-t1-series",
+      "domain": "form",
+      "pool": "2024",
+      "series": "SF2",
+      "teams": [
+        "Gen.G",
+        "T1"
+      ],
+      "brief": "如何权衡双方的晋级表现和打强队的样本？",
+      "target_start": "2024-10-27T13:17:55+00:00"
+    },
+    {
+      "slug": "w2024-f-blg-t1-series",
+      "domain": "patch",
+      "pool": "2024",
+      "series": "F",
+      "teams": [
+        "Bilibili Gaming",
+        "T1"
+      ],
+      "brief": "同一对手在 MSI 和全球总决赛的交手，哪部分更值得参考？",
+      "target_start": "2024-11-02T14:35:39+00:00"
+    },
+    {
+      "slug": "w2025-q1-gen-hle-series",
+      "domain": "common_opponent",
+      "pool": "2025",
+      "series": "Q1",
+      "teams": [
+        "Gen.G",
+        "Hanwha Life Esports"
+      ],
+      "brief": "两队对阵共同对手时表现如何？这对双方直接交手有多大参考价值？",
+      "target_start": "2025-10-28T07:13:37+00:00"
+    },
+    {
+      "slug": "w2025-q1-gen-hle-game3",
+      "domain": "mid",
+      "pool": "2025",
+      "series": "Q1",
+      "teams": [
+        "Gen.G",
+        "Hanwha Life Esports"
+      ],
+      "brief": "中路的英雄选择会怎样影响第三局？",
+      "target_start": "2025-10-28T09:29:35+00:00",
+      "target_game": 3
+    },
+    {
+      "slug": "w2025-q2-cfo-kt-series",
+      "domain": "conversion",
+      "pool": "2025",
+      "series": "Q2",
+      "teams": [
+        "CTBC Flying Oyster",
+        "KT Rolster"
+      ],
+      "brief": "从双方的对线表现和赢下比赛的方式看，哪边更容易兑现优势？",
+      "target_start": "2025-10-29T07:13:13+00:00"
+    },
+    {
+      "slug": "w2025-q2-cfo-kt-game3",
+      "domain": "jungle",
+      "pool": "2025",
+      "series": "Q2",
+      "teams": [
+        "CTBC Flying Oyster",
+        "KT Rolster"
+      ],
+      "brief": "野区资源和打野英雄选择会怎样影响第三局？",
+      "target_start": "2025-10-29T08:51:13+00:00",
+      "target_game": 3
+    },
+    {
+      "slug": "w2025-q3-g2-tes-series",
+      "domain": "rematch",
+      "pool": "2025",
+      "series": "Q3",
+      "teams": [
+        "G2 Esports",
+        "Top Esports"
+      ],
+      "brief": "双方的直接交手能否代表这组 BO5 的强弱关系？",
+      "target_start": "2025-10-30T07:15:39+00:00"
+    },
+    {
+      "slug": "w2025-q3-g2-tes-game3",
+      "domain": "bot_lane",
+      "pool": "2025",
+      "series": "Q3",
+      "teams": [
+        "G2 Esports",
+        "Top Esports"
+      ],
+      "brief": "第三局的下路组合有哪些变化空间？",
+      "target_start": "2025-10-30T09:00:20+00:00",
+      "target_game": 3
+    },
+    {
+      "slug": "w2025-q4-al-t1-series",
+      "domain": "patch",
+      "pool": "2025",
+      "series": "Q4",
+      "teams": [
+        "Anyone's Legend",
+        "T1"
+      ],
+      "brief": "如何权衡 MSI 和全球总决赛的表现，来估计这组 BO5？",
+      "target_start": "2025-10-31T07:14:12+00:00"
+    },
+    {
+      "slug": "w2025-q4-al-t1-game3",
+      "domain": "draft",
+      "pool": "2025",
+      "series": "Q4",
+      "teams": [
+        "Anyone's Legend",
+        "T1"
+      ],
+      "brief": "从双方选禁和阵容搭配看，第三局可能出现什么变化？",
+      "target_start": "2025-10-31T09:02:21+00:00",
+      "target_game": 3
+    },
+    {
+      "slug": "w2025-sf1-gen-kt-series",
+      "domain": "objectives",
+      "pool": "2025",
+      "series": "SF1",
+      "teams": [
+        "Gen.G",
+        "KT Rolster"
+      ],
+      "brief": "两队能否依靠地图资源弥补对线压力？",
+      "target_start": "2025-11-01T07:16:36+00:00"
+    },
+    {
+      "slug": "w2025-sf1-gen-kt-game3",
+      "domain": "top",
+      "pool": "2025",
+      "series": "SF1",
+      "teams": [
+        "Gen.G",
+        "KT Rolster"
+      ],
+      "brief": "第三局的上路对位存在哪些变化空间？",
+      "target_start": "2025-11-01T09:23:46+00:00",
+      "target_game": 3
+    },
+    {
+      "slug": "w2025-sf1-gen-kt-distance",
+      "domain": "series_length",
+      "pool": "2025",
+      "series": "SF1",
+      "teams": [
+        "Gen.G",
+        "KT Rolster"
+      ],
+      "target_start": "2025-11-01T07:16:36+00:00"
+    },
+    {
+      "slug": "w2025-sf2-t1-tes-series",
+      "domain": "bot_lane",
+      "pool": "2025",
+      "series": "SF2",
+      "teams": [
+        "T1",
+        "Top Esports"
+      ],
+      "brief": "从下路组合和资源分配切入，谁更有机会掌握比赛主动权？",
+      "target_start": "2025-11-02T07:15:05+00:00"
+    },
+    {
+      "slug": "w2025-sf2-t1-tes-game3",
+      "domain": "tempo",
+      "pool": "2025",
+      "series": "SF2",
+      "teams": [
+        "T1",
+        "Top Esports"
+      ],
+      "brief": "第三局哪一方更容易控制开局节奏？",
+      "target_start": "2025-11-02T09:00:36+00:00",
+      "target_game": 3
+    },
+    {
+      "slug": "w2025-sf2-t1-tes-distance",
+      "domain": "series_length",
+      "pool": "2025",
+      "series": "SF2",
+      "teams": [
+        "T1",
+        "Top Esports"
+      ],
+      "target_start": "2025-11-02T07:15:05+00:00"
+    },
+    {
+      "slug": "w2025-f-kt-t1-series",
+      "domain": "depth",
+      "pool": "2025",
+      "series": "F",
+      "teams": [
+        "KT Rolster",
+        "T1"
+      ],
+      "brief": "无畏征召对双方的影响是否对称？请从可观察的英雄池与阵容变化解释。",
+      "target_start": "2025-11-09T07:32:16+00:00"
+    },
+    {
+      "slug": "w2025-f-kt-t1-game3",
+      "domain": "adaptation",
+      "pool": "2025",
+      "series": "F",
+      "teams": [
+        "KT Rolster",
+        "T1"
+      ],
+      "brief": "双方哪些打法还可以延续，哪些需要调整？",
+      "target_start": "2025-11-09T09:39:12+00:00",
+      "target_game": 3
+    },
+    {
+      "slug": "w2025-f-kt-t1-distance",
+      "domain": "series_length",
+      "pool": "2025",
+      "series": "F",
+      "teams": [
+        "KT Rolster",
+        "T1"
+      ],
+      "target_start": "2025-11-09T07:32:16+00:00"
+    }
+  ],
+  "pools": {
+    "2024": {
+      "patch": "14.18",
+      "draft": "standard"
+    },
+    "2025": {
+      "patch": "15.20",
+      "draft": "fearless"
+    }
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "id": "w2025-q4-al-t1-game3",
+  "dataset": "worlds-classics",
+  "event": "2025 八强赛 · AL vs T1 · 第三局",
+  "category": "game_winner",
+  "question": "全球总决赛八强赛，Anyone's Legend 与 T1 进行 BO5。哪支队伍能赢下第三局？",
+  "options": [
+    "Anyone's Legend",
+    "T1"
+  ],
+  "as_of": "2025-10-31T08:44:03Z",
+  "cutoff": "2025-10-31T08:44:03Z",
+  "source": "https://polymarket.com/event/lol-al-t1-2025-10-31/lol-al-t1-2025-10-31-game3",
+  "resolution_rule": "只看第三局的胜者，不计系列赛最终结果。",
+  "dimensions": {
+    "phase": "pre_game",
+    "subject": "team"
+  }
+}

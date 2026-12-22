@@ -1,0 +1,14 @@
+{
+  "question_id": "w2025-sf1-gen-kt-series",
+  "observed_at": "2025-10-31T12:00:00Z",
+  "bucket_seconds": 10800,
+  "p": {
+    "Gen.G": 0.875,
+    "KT Rolster": 0.125
+  },
+  "sources": [
+    "https://data-api.polymarket.com/v2/prices-history?token_id=15602470464916865081464580120803339756242373548227227598580675079190144953120&as_of=1761955200",
+    "https://data-api.polymarket.com/v2/prices-history?token_id=56978866525815787567261461849474333183096721373060706985746553948370237095564&as_of=1761955200"
+  ],
+  "status": "retrospective_sample_only"
+}

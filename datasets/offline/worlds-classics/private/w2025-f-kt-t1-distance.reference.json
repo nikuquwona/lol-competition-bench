@@ -1,0 +1,14 @@
+{
+  "question_id": "w2025-f-kt-t1-distance",
+  "observed_at": "2025-11-08T12:00:00Z",
+  "bucket_seconds": 10800,
+  "p": {
+    "打满五局": 0.375,
+    "不足五局": 0.625
+  },
+  "sources": [
+    "https://data-api.polymarket.com/v2/prices-history?token_id=91683254019604609556810565863573390583403805015574721407187107690273646911263&as_of=1762646400",
+    "https://data-api.polymarket.com/v2/prices-history?token_id=43356908009932649413361065131647911626109219043865923312697604547471575548020&as_of=1762646400"
+  ],
+  "status": "retrospective_sample_only"
+}

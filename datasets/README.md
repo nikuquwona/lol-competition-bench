@@ -1,5 +1,7 @@
 # Harbor 题集
 
+分析师评测使用 `./bench offline`，见 [Worlds Classics 24 题](offline/worlds-classics/) 和 [五题样例](offline/worlds-2026/)。下列为早期回放协议。
+
 | 版本 | 题数 | 用途 |
 |---|---:|---|
 | [2026 世界赛与 LPL 区域资格赛预测集 · 选手履历版](replay-v3/manifest.json) | 198 | 当前版本。逐题快照包含选手历史覆盖数据卡。[全题集数据卡](replay-v3/coverage.json) |

@@ -198,7 +198,8 @@ class Handler(BaseHTTPRequestHandler):
                     from .clock_policy import normalize_context
                 else:
                     from clock_policy import normalize_context
-                clock_changes = normalize_context(body, self.server.clock_as_of)
+                clock_changes = normalize_context(body, self.server.clock_as_of,
+                                                  omit_dates=getattr(self.server, "offline", False))
             with self.server.lock:
                 if self.server.remaining <= 0:
                     return self.send_error(429)
@@ -338,6 +339,7 @@ if __name__ == "__main__":
     server.openrouter_free = sys.argv[2] == "openrouter-free"
     if len(sys.argv) > 3:
         server.clock_as_of = sys.argv[4]
+        server.offline = sys.argv[3] == "offline"
     if len(sys.argv) > 3 and sys.argv[3] != "offline":
         from search import SearchSession, CREDENTIALS
         search_key = CREDENTIALS.get(sys.argv[3])

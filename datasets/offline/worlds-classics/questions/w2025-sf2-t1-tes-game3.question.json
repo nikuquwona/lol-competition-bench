@@ -1,0 +1,19 @@
+{
+  "id": "w2025-sf2-t1-tes-game3",
+  "dataset": "worlds-classics",
+  "event": "2025 半决赛 · T1 vs TES · 第三局",
+  "category": "game_winner",
+  "question": "全球总决赛半决赛，T1 与 Top Esports 进行 BO5。哪支队伍能赢下第三局？",
+  "options": [
+    "T1",
+    "Top Esports"
+  ],
+  "as_of": "2025-11-02T08:42:56Z",
+  "cutoff": "2025-11-02T08:42:56Z",
+  "source": "https://polymarket.com/event/lol-t1-tes-2025-11-02/lol-t1-tes-2025-11-02-game3",
+  "resolution_rule": "只看第三局的胜者，不计系列赛最终结果。",
+  "dimensions": {
+    "phase": "pre_game",
+    "subject": "team"
+  }
+}

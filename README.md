@@ -2,19 +2,13 @@
 
 **简体中文** · [English](README.en.md)
 
-在同一场英雄联盟赛事、同一信息时点，比较不同 **模型 × Harness** 的概率预测和专业分析。使用官方赛事或竞猜平台的真实题目。出题时可以没有赛果。
+给不同 **模型 × Harness** 同一场比赛的资料，看谁能像职业分析师一样读懂对局、估计胜率、解释判断。预测按真实赛果评分，简报单独匿名盲审，执行轨迹用于复盘。
 
-```text
-赛事题目 + 当时可用的离线资料
-          ↓
-Harbor Job → 每题独立作答 → 封存概率、简报、ATIF
-                              ├─ 匿名简报 → Rubric 盲审
-                              └─ 补录赛果 → Harbor Regrade
-                                          ↓
-                               看板 · 逐题对比 · 轨迹
-```
+![LoL 分析师能力评测](figures/analyst-architecture-zh.png)
 
-[首批 5 题](datasets/offline/worlds-2026/)来自 Worlds Pick’Ems。四场八强赛交双方胜率和解说短评，冠军题只交八队概率。85 局历史资料是事后重建的，原始信息时点和提交截止相同。这批题只用于回放和验证流程，不能证明模型能预测未知比赛。
+[Harbor 代码流程图](docs/harbor-flow.html) · [经典对局数据卡](datasets/offline/worlds-classics/) · [五题快速验证](datasets/offline/worlds-2026/)
+
+**Worlds Classics** 覆盖 2024、2025 全球总决赛全部 14 场淘汰赛。24 道真实题包括系列赛胜负、第三局胜负和是否打满五局。题库有 340 局资料，按题隔离。比如 T1 对 KT 的第三局，分析师可以查前两局的选禁、选手表现和资源争夺，据此判断无畏征召下双方的调整空间。
 
 ## 跑一次
 
@@ -23,14 +17,15 @@ Harbor Job → 每题独立作答 → 封存概率、简报、ATIF
 ```sh
 uv venv --python 3.12 .venv
 uv pip install --python .venv/bin/python harbor==0.25.0 harbor-rewardkit==0.2.4
-./bench offline run --store .work/uniform
+./bench offline run --store .work/uniform  # 默认五题
+./bench offline run --source datasets/offline/worlds-classics --store .work/classics-uniform
 
 # 环境中设置 DEEPSEEK_API_KEY 后运行。推理和可选盲审均会产生 API 用量。
 ./bench offline run --store .work/flash --agent codex --model deepseek-flash \
   --judge deepseek/deepseek-v4-pro --compare .work/uniform
 ```
 
-打开 `.work/flash/dashboard.html` 查看配置对比、逐题概率与盲审记录。`ATIF.html` 直接进入轨迹页，可以搜索命令和返回值、筛选失败调用。题面、简报、裁判评语和 Agent 消息都支持 Markdown 阅读与原文切换。两个页面均可离线单独打开，`summary.json` 保留原始文本。看板是本地文件，包含模型输出，分享前请检查内容。原始模型日志保留在本地。
+分步运行经典对局时，`forecast` 和 `settle` 需带同一 `--source`。打开 `.work/flash/dashboard.html` 查看配置对比、逐题概率与盲审记录。`ATIF.html` 直接进入轨迹页，可以搜索命令和返回值、筛选失败调用。题面、简报、裁判评语和 Agent 消息都支持 Markdown 阅读与原文切换。两个页面均可离线单独打开，`summary.json` 保留原始文本。看板是本地文件，包含模型输出，分享前请检查内容。原始模型日志保留在本地。
 
 ## 等赛果再结算
 
@@ -59,4 +54,6 @@ uv pip install --python .venv/bin/python harbor==0.25.0 harbor-rewardkit==0.2.4
 
 历史搜索曾让 Agent 看见赛后更新的内容。HLE 与 T1 排名、AL 晋级两题中，模型明确排除了已泄露答案，最后都选了相反结果。主动避嫌仍不能消除污染。[旧版记录与在线搜索协议](https://github.com/nikuquwona/lol-competition-bench/blob/db3072bb51de1a037eaad991bca8dacaead64224/README.md)保留在 `./bench forecasting` 对应版本。
 
-新流程只给 Agent 题面和冻结资料，模型调用经过独立网关。市场价格、赛果和评审细则不进作答环境。裁判只读题目、相关证据和匿名交付物。ATIF 用于复查，轨迹长短不计分。离线隔离不能清除模型记忆。
+新流程只给 Agent 题面和冻结资料，模型调用经过独立网关。市场价格、赛果和评审细则不进作答环境。裁判直接读取题目、相关证据和匿名交付物，不接入 Agent Harness。
+
+题面和对局材料省去日历日期，保留版本、局次和赛制。网关移除可识别的日期提示，评测端保留真实时间校验边界。历史资料是事后重建的，模型仍可能记得赛果，分数仅供诊断。

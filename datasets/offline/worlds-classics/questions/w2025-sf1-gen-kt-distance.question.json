@@ -1,0 +1,19 @@
+{
+  "id": "w2025-sf1-gen-kt-distance",
+  "dataset": "worlds-classics",
+  "event": "2025 半决赛 · GEN vs KT · 是否打满",
+  "category": "series_length",
+  "question": "全球总决赛半决赛，Gen.G 与 KT Rolster 进行 BO5。双方会打满五局吗？",
+  "options": [
+    "打满五局",
+    "不足五局"
+  ],
+  "as_of": "2025-11-01T00:00:00Z",
+  "cutoff": "2025-11-01T00:00:00Z",
+  "source": "https://polymarket.com/event/lol-gen-kt-2025-11-01/lol-gen-kt-2025-11-01-total-games-4pt5",
+  "resolution_rule": "打到第五局即为“打满五局”，三局或四局结束均为“不足五局”。",
+  "dimensions": {
+    "phase": "pre_series",
+    "subject": "game"
+  }
+}

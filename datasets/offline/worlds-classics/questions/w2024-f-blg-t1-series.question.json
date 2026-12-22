@@ -1,0 +1,19 @@
+{
+  "id": "w2024-f-blg-t1-series",
+  "dataset": "worlds-classics",
+  "event": "2024 决赛 · BLG vs T1 · 系列赛",
+  "category": "series_winner",
+  "question": "全球总决赛冠军战，Bilibili Gaming 与 T1 进行 BO5。哪支队伍能赢下系列赛？",
+  "options": [
+    "Bilibili Gaming",
+    "T1"
+  ],
+  "as_of": "2024-11-02T00:00:00Z",
+  "cutoff": "2024-11-02T00:00:00Z",
+  "source": "https://lolesports.com/en-US/news/worlds-2024-primer",
+  "resolution_rule": "先赢下三局的队伍获胜。",
+  "dimensions": {
+    "phase": "pre_series",
+    "subject": "team"
+  }
+}

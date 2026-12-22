@@ -1,0 +1,19 @@
+{
+  "id": "w2025-sf1-gen-kt-series",
+  "dataset": "worlds-classics",
+  "event": "2025 半决赛 · GEN vs KT · 系列赛",
+  "category": "series_winner",
+  "question": "全球总决赛半决赛，Gen.G 与 KT Rolster 进行 BO5。哪支队伍能赢下系列赛？",
+  "options": [
+    "Gen.G",
+    "KT Rolster"
+  ],
+  "as_of": "2025-11-01T00:00:00Z",
+  "cutoff": "2025-11-01T00:00:00Z",
+  "source": "https://polymarket.com/event/lol-gen-kt-2025-11-01",
+  "resolution_rule": "先赢下三局的队伍获胜。",
+  "dimensions": {
+    "phase": "pre_series",
+    "subject": "team"
+  }
+}

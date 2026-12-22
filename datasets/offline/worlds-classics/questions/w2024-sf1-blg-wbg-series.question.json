@@ -1,0 +1,19 @@
+{
+  "id": "w2024-sf1-blg-wbg-series",
+  "dataset": "worlds-classics",
+  "event": "2024 半决赛 · BLG vs WBG · 系列赛",
+  "category": "series_winner",
+  "question": "全球总决赛半决赛，Bilibili Gaming 与 Weibo Gaming 进行 BO5。哪支队伍能赢下系列赛？",
+  "options": [
+    "Bilibili Gaming",
+    "Weibo Gaming"
+  ],
+  "as_of": "2024-10-26T00:00:00Z",
+  "cutoff": "2024-10-26T00:00:00Z",
+  "source": "https://lolesports.com/en-US/news/worlds-2024-primer",
+  "resolution_rule": "先赢下三局的队伍获胜。",
+  "dimensions": {
+    "phase": "pre_series",
+    "subject": "team"
+  }
+}

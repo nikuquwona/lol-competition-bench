@@ -1,0 +1,14 @@
+{
+  "question_id": "w2025-q3-g2-tes-series",
+  "observed_at": "2025-10-29T00:00:00Z",
+  "bucket_seconds": 10800,
+  "p": {
+    "G2 Esports": 0.345,
+    "Top Esports": 0.655
+  },
+  "sources": [
+    "https://data-api.polymarket.com/v2/prices-history?token_id=44402468516519605483129636570131714863777270847197484393079078937844008771518&as_of=1761782400",
+    "https://data-api.polymarket.com/v2/prices-history?token_id=48587423433846143869922187989291311727403798149196153600568468216199398486566&as_of=1761782400"
+  ],
+  "status": "retrospective_sample_only"
+}

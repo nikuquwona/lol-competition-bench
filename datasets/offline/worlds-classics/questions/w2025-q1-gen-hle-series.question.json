@@ -1,0 +1,19 @@
+{
+  "id": "w2025-q1-gen-hle-series",
+  "dataset": "worlds-classics",
+  "event": "2025 八强赛 · GEN vs HLE · 系列赛",
+  "category": "series_winner",
+  "question": "全球总决赛八强赛，Gen.G 与 Hanwha Life Esports 进行 BO5。哪支队伍能赢下系列赛？",
+  "options": [
+    "Gen.G",
+    "Hanwha Life Esports"
+  ],
+  "as_of": "2025-10-28T00:00:00Z",
+  "cutoff": "2025-10-28T00:00:00Z",
+  "source": "https://polymarket.com/event/lol-gen-hle1-2025-10-28",
+  "resolution_rule": "先赢下三局的队伍获胜。",
+  "dimensions": {
+    "phase": "pre_series",
+    "subject": "team"
+  }
+}

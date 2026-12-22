@@ -1,0 +1,19 @@
+{
+  "id": "w2025-f-kt-t1-game3",
+  "dataset": "worlds-classics",
+  "event": "2025 决赛 · KT vs T1 · 第三局",
+  "category": "game_winner",
+  "question": "全球总决赛冠军战，KT Rolster 与 T1 进行 BO5。哪支队伍能赢下第三局？",
+  "options": [
+    "KT Rolster",
+    "T1"
+  ],
+  "as_of": "2025-11-09T09:17:32Z",
+  "cutoff": "2025-11-09T09:17:32Z",
+  "source": "https://polymarket.com/event/lol-t1-kt-2025-11-09/lol-t1-kt-2025-11-09-game3",
+  "resolution_rule": "只看第三局的胜者，不计系列赛最终结果。",
+  "dimensions": {
+    "phase": "pre_game",
+    "subject": "team"
+  }
+}

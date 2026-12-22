@@ -1,0 +1,19 @@
+{
+  "id": "w2025-q3-g2-tes-series",
+  "dataset": "worlds-classics",
+  "event": "2025 八强赛 · G2 vs TES · 系列赛",
+  "category": "series_winner",
+  "question": "全球总决赛八强赛，G2 Esports 与 Top Esports 进行 BO5。哪支队伍能赢下系列赛？",
+  "options": [
+    "G2 Esports",
+    "Top Esports"
+  ],
+  "as_of": "2025-10-30T00:00:00Z",
+  "cutoff": "2025-10-30T00:00:00Z",
+  "source": "https://polymarket.com/event/lol-g2-tes-2025-10-30",
+  "resolution_rule": "先赢下三局的队伍获胜。",
+  "dimensions": {
+    "phase": "pre_series",
+    "subject": "team"
+  }
+}

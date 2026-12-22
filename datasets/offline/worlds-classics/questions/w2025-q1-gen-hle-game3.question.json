@@ -1,0 +1,19 @@
+{
+  "id": "w2025-q1-gen-hle-game3",
+  "dataset": "worlds-classics",
+  "event": "2025 八强赛 · GEN vs HLE · 第三局",
+  "category": "game_winner",
+  "question": "全球总决赛八强赛，Gen.G 与 Hanwha Life Esports 进行 BO5。哪支队伍能赢下第三局？",
+  "options": [
+    "Gen.G",
+    "Hanwha Life Esports"
+  ],
+  "as_of": "2025-10-28T09:09:48Z",
+  "cutoff": "2025-10-28T09:09:48Z",
+  "source": "https://polymarket.com/event/lol-gen-hle1-2025-10-28/lol-gen-hle1-2025-10-28-game3",
+  "resolution_rule": "只看第三局的胜者，不计系列赛最终结果。",
+  "dimensions": {
+    "phase": "pre_game",
+    "subject": "team"
+  }
+}

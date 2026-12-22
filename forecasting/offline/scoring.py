@@ -57,7 +57,7 @@ def grade(q, submission, settlement):
 
 
 def verify(app, evidence, tests, output):
-    q = json.loads((evidence / "question.json").read_text())
+    q = json.loads((tests / "question.json").read_text())
     settlement = json.loads((tests / "settlement.json").read_text())
     try:
         submission = read_submission(app / "prediction.json", q)

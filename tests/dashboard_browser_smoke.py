@@ -61,7 +61,9 @@ async def execute(url, path, screenshots=None):
             assert await js("state.page===document.body.dataset.start"), errors
             await page('overview')
             await snapshot('overview.png')
-            assert await js("document.querySelectorAll('[data-case]').length===5")
+            count = await js("run().cases.length")
+            assert count > 0 and await js("document.querySelectorAll('[data-case]').length===run().cases.length")
+            assert await js("new Set(run().cases.map(matchName)).size===run().cases.length")
             assert await js("document.querySelectorAll('tbody tr').length===runs.length")
             await js("$('rules').click()")
             assert await js("$('help').open")
@@ -71,7 +73,7 @@ async def execute(url, path, screenshots=None):
                 assert await js("state.run===1")
                 await js("$('agent').value=0;$('agent').dispatchEvent(new Event('change',{bubbles:true}))")
                 assert await js("state.run===0")
-            for i in range(5):
+            for i in range(count):
                 await js(f"document.querySelector('[data-case=\"{i}\"]').click()")
                 await asyncio.sleep(.09)
                 assert await js(f"state.page==='review' && state.q==={i}"), errors

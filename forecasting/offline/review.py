@@ -2,6 +2,7 @@
 import asyncio
 import json
 import os
+import re
 from pathlib import Path
 import tempfile
 import urllib.request
@@ -23,7 +24,9 @@ def packet(bundle, app):
     q = load(bundle / "question.json")
     brief = (app / "brief.md").read_text()
     games = [json.loads(line) for line in (bundle / "games.jsonl").read_text().splitlines()]
-    cited = [g["id"] for g in games if g["id"] in brief]
+    # Avoid counting a shorter ID inside a longer citation (e.g. G1 in G10).
+    tokens = set(re.findall(r"[A-Za-z0-9_-]+", brief))
+    cited = [g["id"] for g in games if g["id"] in tokens]
     # Include all matches involving either side and cited counterexamples, regardless of winner.
     relevant = [g for g in games if g["id"] in cited or {g["blue"], g["red"]}.intersection(q["options"])]
     return dict(task=(bundle / "instruction.md").read_text(), options=q["options"],

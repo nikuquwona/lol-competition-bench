@@ -1,0 +1,415 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>从一道预测题读懂 Harbor · LoL Competition Bench</title>
+<style>
+:root {
+  color-scheme:light; --ink:#162b34; --sub:#506470; --muted:#627681; --line:#d9e1e2;
+  --paper:#f5f7f6; --bench:#007359; --harbor:#255bcc; --model:#a84c10;
+  --mono:ui-monospace,"SFMono-Regular",Consolas,monospace;
+  font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+}
+* {box-sizing:border-box}
+body {margin:0; color:var(--ink); background:var(--paper)}
+button,a {font:inherit;color:inherit;cursor:pointer}
+button {border:0;background:none;padding:0;text-align:left}
+a {text-decoration:none}
+button:focus-visible,a:focus-visible {outline:3px solid #e58e16;outline-offset:4px}
+h1,h2,h3,p,ol {margin:0}
+code,pre,.mono {font-family:var(--mono);font-variant-numeric:tabular-nums}
+header {background:white;border-bottom:1px solid var(--line)}
+.shell {width:min(94%,1340px);margin:auto}
+header .shell,nav,.logo,.legend,.intro,.kicker,.codehead,.walk,.step-title,.sample,.tag,.shelf {display:flex;align-items:center}
+header .shell,.intro,.codehead,.walk,.shelf {justify-content:space-between}
+header .shell {min-height:68px;gap:25px}
+.logo {gap:12px;white-space:nowrap;font-size:16px;font-weight:740;letter-spacing:-.25px}
+.logo svg {width:33px}
+.version {font:12px var(--mono);letter-spacing:0;color:var(--muted);border-left:1px solid var(--line);padding-left:14px}
+nav {gap:8px;padding-block:8px}
+nav a {display:flex;align-items:center;gap:8px;padding:9px 15px;border-radius:9px;white-space:nowrap;font-size:15px;font-weight:580}
+nav a:hover {background:#eef2f2}
+nav a span {font:12px var(--mono);color:var(--muted)}
+nav a[aria-current] {color:white;background:#172f3a}
+nav a[aria-current] span {color:#8ee3c1}
+#print {font-size:14px;color:var(--sub);padding:8px 0 8px 8px;display:flex;gap:7px;align-items:center}
+#print svg {width:18px}
+#print:hover {color:var(--bench)}
+.intro {gap:15px;margin:27px auto 21px;align-items:flex-end}
+h1 {font-size:clamp(24px,2.8vw,37px);line-height:1.3;letter-spacing:-.025em}
+h1 span {color:var(--bench)}
+.intro p {margin-top:9px;font-size:16px;color:var(--sub)}
+.intro b {color:var(--ink)}
+.legend {gap:22px;flex-shrink:0;margin-bottom:3px;color:var(--sub);font-size:14px}
+.legend span,.owner {display:inline-flex;align-items:center;gap:7px}
+.b {--color:var(--bench);--soft:#e2f5ed}
+.h {--color:var(--harbor);--soft:#e8efff}
+.m {--color:var(--model);--soft:#ffefdf}
+.legend span:before,.owner:before {content:"";display:block;width:9px;height:9px;background:var(--color);border-radius:3px}
+.layout {display:grid;grid-template-columns:minmax(0,2.26fr) minmax(346px,1fr);gap:20px;align-items:stretch}
+.graph {border:1px solid #d3dedd;border-radius:20px;padding:24px 26px 20px;background:white;
+  background-image:radial-gradient(#e0e7e6 .8px,transparent 1px);background-size:15px 15px;display:flex;flex-direction:column;justify-content:space-between}
+.row {display:grid;grid-auto-columns:minmax(0,1fr);grid-auto-flow:column;gap:38px}
+.row.one {grid-template-columns:minmax(0,1fr)}
+.step {position:relative;display:flex;flex-direction:column;gap:7px;justify-content:center;padding:14px 17px;border-radius:13px;border:1.5px solid #cedbdc;background:#fff;color:var(--ink);
+  box-shadow:0 2px 3px #1f475209;transition:border-color .15s,box-shadow .15s,background .15s}
+.step:hover,.step[aria-pressed=true] {border-color:var(--color);box-shadow:0 0 0 1px var(--color),0 3px 12px #26444612}
+.step[aria-pressed=true] {background:linear-gradient(117deg,var(--soft),#fff 115%)}
+.kicker {gap:9px;color:var(--color);font-size:13px;font-weight:620}
+.number {color:var(--color);font:bold 13px var(--mono);padding:4px 7px;background:var(--soft);border-radius:6px}
+.step[aria-pressed=true] .number {background:var(--color);color:white}
+.step-title {font-size:19px;line-height:1.35;letter-spacing:-.2px;font-weight:660}
+.step code {font-size:13px;line-height:1.45;color:var(--sub);overflow-wrap:anywhere}
+.step span.hint {font-size:14px;color:var(--sub)}
+.row.one .step {display:grid;grid-template-columns:auto 1fr minmax(0,auto);gap:15px;align-items:center;justify-content:flex-start;min-height:80px}
+.row.one .hint {display:block;margin-top:3px}
+.row.one .step code {background:#f1f5f6;border-radius:6px;padding:5px 8px}
+.row:not(.one) .hint {margin-top:-4px}
+.row:not(.one) .step:not(:last-child):after {content:"";position:absolute;width:28px;height:12px;left:calc(100% + 6px);top:calc(50% - 6px);background:#81959f;
+  clip-path:polygon(0% 43%,75% 43%,75% 8%,100% 50%,75% 92%,75% 57%,0% 57%)}
+.row.twoway .step:not(:last-child):after {clip-path:polygon(0% 50%,25% 8%,25% 43%,75% 43%,75% 8%,100% 50%,75% 92%,75% 57%,25% 57%,25% 92%)}
+.row.pair .step:not(:last-child):after {display:none}
+.connector {display:block;width:100%;height:40px;min-height:36px;flex:1}
+.connector path {stroke:#81959f;stroke-width:1.7;fill:none;vector-effect:non-scaling-stroke;stroke-linecap:round;stroke-linejoin:round}
+.connector .dash {stroke-dasharray:3 4}
+.connector polygon {fill:#81959f}
+.shelf {gap:15px;align-items:baseline;padding-top:17px;color:var(--sub);font-size:13px}
+.shelf code {background:#f4f7f6;font-size:12px;line-height:1.5;overflow-wrap:anywhere}
+.shelf span {white-space:nowrap}
+aside {background:#132c37;color:white;border-radius:20px;display:flex;flex-direction:column;padding:23px 24px 20px;min-width:0}
+.codehead {gap:12px;color:#c6d5db;font-size:13px;font-weight:500}
+.owner {--color:#5ae5b8;letter-spacing:.03em;color:#b6e7d9}
+.owner.h {--color:#87b8ff;color:#b4d4ff}
+.owner.m {--color:#ffb47b;color:#ffcc96}
+aside h2 {margin:16px 0 9px;font-size:22px;letter-spacing:-.35px;line-height:1.4}
+aside p {color:#d1dfe3;font-size:15px;line-height:1.65}
+aside h3 {font-size:13px;letter-spacing:.06em;font-weight:580;color:#97b3c1;margin:17px 0 10px}
+ol {list-style:none;padding:0}
+li {position:relative;padding:0 0 12px 19px}
+li:before {content:"";position:absolute;left:1px;top:7px;width:6px;height:6px;border-radius:50%;background:#7be5c0}
+li:not(:last-child):after {content:"";position:absolute;left:3.5px;top:16px;bottom:-5px;border-left:1px solid #45616b}
+li span,li code {display:block;overflow-wrap:anywhere}
+li span {font:12px/1.5 var(--mono);color:#a7c1ce}
+li code {font-size:14px;color:#f0f8fb;margin-top:1px}
+aside .spec {margin:4px 0 15px;background:#0c212c;border:1px solid #2e4953;border-radius:11px;padding:12px 14px}
+.spec h3 {color:#92daba;margin:0 0 5px;letter-spacing:0}
+pre {color:#e5f1f7;margin:0;font-size:13px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere}
+.walk {margin-top:auto;border-top:1px solid #38515e;padding-top:14px;font-size:14px;gap:9px}
+.walk span {color:#96b2bf;font:12px var(--mono)}
+.walk button,.walk a {color:#c2f4e4;padding:3px}
+.walk button:hover,.walk a:hover {color:#fff}
+.walk button:disabled {color:#75929e;cursor:default}
+.close {display:none}
+.sample {gap:14px;align-items:flex-start;margin:17px auto 12px;border-left:3px solid #90c6b6;padding:2px 13px;font-size:14px;line-height:1.7;color:var(--sub)}
+.sample b {color:var(--ink);white-space:nowrap;font-weight:640}
+footer {color:var(--muted);padding-bottom:16px;font-size:13px}
+footer code {font-size:12px;overflow-wrap:anywhere}
+@media(max-width:1200px){
+  .shell {width:95%}.graph {padding:20px 17px 15px}.step {padding:13px}.row {gap:32px}
+  .row:not(.one) .step:not(:last-child):after {width:23px}
+  .step-title {font-size:17px}.step code {font-size:12px}.step span.hint {font-size:13px}
+  .row.one .step {gap:12px}.layout {gap:15px}.legend {gap:15px;font-size:13px}
+  .intro p {font-size:15px}aside {padding:21px 19px 16px}
+  nav a {padding:9px 10px}.logo {gap:9px}.version {padding-left:9px}
+}
+@media(max-width:1020px){
+  .layout {grid-template-columns:1fr}
+  .intro {margin:24px 0 16px;align-items:start;flex-direction:column;gap:12px}
+  .version {display:none}
+  aside {display:none}
+  aside.open {display:flex;position:fixed;z-index:10;bottom:0;left:0;right:0;max-height:85dvh;border-radius:20px 20px 0 0;overflow:auto;box-shadow:0 0 0 100vmax #122f3c70;padding:18px 6% 22px}
+  .close {display:block;color:#fff;padding:3px 10px}
+  .sample {display:block} .sample b {display:block;margin-bottom:3px}
+}
+@media(max-width:770px){
+  .shell {width:93%}header .shell {flex-wrap:wrap;gap:3px;padding-top:7px}
+  nav {order:3;width:100%;justify-content:space-between;gap:2px}nav a {font-size:14px;gap:5px;padding:8px 9px}
+  .logo {font-size:15px}.logo svg {width:26px}.version {display:inline;font-size:11px}
+  .intro {margin-top:20px}.legend {font-size:12px;gap:15px}
+  .graph {padding:14px 12px}.row {grid-auto-flow:row;grid-template-columns:1fr;gap:29px}
+  .step,.row.one .step {display:grid;grid-template-columns:1fr;gap:4px;padding:13px 14px}
+  .row.one .step code {background:none;padding:0}.kicker {font-size:12px}
+  .row:not(.one) .hint {margin-top:0}.step span.hint,.row.one .step .hint {font-size:14px}
+  .row:not(.one) .step:not(:last-child):after,.row.twoway .step:not(:last-child):after {width:21px;transform:rotate(90deg);left:calc(50% - 11px);top:calc(100% + 9px)}
+  .row.pair {border-left:2px solid #93aaa6;padding-left:12px;gap:10px}.connector {display:none}
+  .row+.connector+.row:before {content:"↓";height:29px;margin-bottom: -29px;text-align:center;color:#668187;font-size:21px}
+  .row+.connector+.row {margin-top:29px;position:relative}.row+.connector+.row:before {position:absolute;left:calc(50% - 7px);top:-30px}
+  .shelf {display:block;padding:12px 0 1px}.shelf span {display:block;margin-top:7px}
+  .sample,footer {font-size:13px}
+}
+@page {size:A4 landscape;margin:8mm}
+@media print {
+  * {-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .shell {width:100%}header,footer,.walk,.close,.shelf span {display:none}
+  section {break-after:page} .intro:after {content:'LoL Bench · Harbor 0.25.0';position:absolute;right:0;top:2px;font:11px var(--mono);color:var(--muted)} .intro {position:relative}section:last-child {break-after:auto}
+  .intro {margin:0 0 14px;flex-direction:row;align-items:flex-end}h1 {font-size:27px}
+  .layout {grid-template-columns:minmax(0,2.05fr) minmax(310px,1fr);gap:13px}
+  aside,aside.open {display:flex;position:static;box-shadow:none;max-height:none;padding:18px;border-radius:14px}
+  .graph {padding:15px}.step {padding:11px}.step-title {font-size:17px}
+  .connector {height:33px;min-height:31px}.sample {display:flex;margin:14px 0 0}
+  aside h2 {margin-top:12px;font-size:19px}aside p {font-size:14px}
+  li span,pre {font-size:12px}li code {font-size:13px}li {padding-bottom:7px}
+  aside h3 {margin:10px 0 6px}aside .spec {margin:5px 0 0;padding:9px 11px}.sample {font-size:13px}
+  .row.one .step {min-height:73px}.intro p {font-size:14px}
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="shell">
+    <div class="logo">
+      <svg viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="10" fill="#122e37"/><path d="M7 9h20l-4 5H7zm0 8h14l-4 5H7zm0 8h8l-4 5H7z" fill="#80f1c1"/><path d="M20 29l9-11v11z" fill="#fff"/></svg>
+      LoL Bench <span class="version">Harbor 0.25.0</span>
+    </div>
+    <nav aria-label="流程图"><a href="#overview"><span>01</span>整体流程</a><a href="#trial"><span>02</span>单题执行</a><a href="#grade"><span>03</span>延迟结算</a></nav>
+    <button id="print"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="1.7" aria-hidden="true"><path d="M6 8V3h12v5M6 17H3V8h18v9h-3M6 14h12v7H6zM16 11h2"/></svg>打印三张图</button>
+  </div>
+</header>
+<main class="shell"><noscript>请启用 JavaScript 查看本地交互图。</noscript></main>
+<footer class="shell">源码路径中，<code>harbor/</code> 位于 Python 环境的 <code>site-packages/</code>，其余从仓库根目录找。示例取自 BLG 对 DK 的一次历史回放，仅说明数据如何流转。</footer>
+<script>
+'use strict';
+// Each node includes the source trail and a small artifact or configuration excerpt.
+const pages = {
+  overview:{
+    title:'一次评测，<span>Harbor</span> 负责哪几步？',
+    intro:'<b>Task</b> 是一道题，<b>Job</b> 是一批任务，<b>Trial</b> 是其中一次独立的作答或重评。',
+    command:'./bench offline run --store .work/demo --agent codex --model deepseek-flash',
+    example:'Codex 给 DK 的胜率是 64%。盲审肯定了简报的证据和推理，实际获胜的是 BLG。两项评价独立保留，本例先盲审、再结算。',
+    selected:1, next:'trial', nextTitle:'看单题执行',
+    rows:[['line',3,'right'],['one',1,'both'],['pair',2,'both'],['one',1]],
+    nodes:[
+      ['b','01','Task','按题编译材料','freeze() → build_task()','给题面和知识库，隐去日期',
+       '如何把一份题库变成任务？',
+       'Bench 按资料可用时间筛选对局，主机保留时间、市场参考和评分规则。以第三局胜负题为例，本系列只允许出现前两局。题面和材料不写日历日期。赛果留到结算时再读。',
+       [['bench → forecasting/offline/cli.py','main()'],['forecasting/offline/jobs.py','launch()'],['forecasting/offline/dataset.py','freeze() → build_task()'],['forecasting/offline/evidence.py','select_games() · 按题筛选对局']],
+       '每题目录中的关键文件','tasks/<题目 ID>/\n  task.toml       约定交卷文件\n  instruction.md  任务指令\n  environment/    镜像与可见材料'],
+      ['h','02','Job','排队和并发','Job.create() → run()','每题一个 Trial，默认并发 3 个',
+       'Harbor 如何把题目分给 Agent？',
+       'Bench 启动 harbor run 子进程。Harbor 按任务 × Agent 配置 × 尝试次数生成 Trial 列表。队列用信号量限制并发。这里每题只跑一次，失败不自动重试。',
+       [['forecasting/offline/jobs.py','launch() → harbor()'],['harbor/cli/jobs.py:2065','start() → Job.create()'],['harbor/job_plan.py:140','JobPlan.build_trial_configs()'],['harbor/job.py:1082','Job.run()'],['harbor/trial/queue.py:253','TrialQueue.submit_batch()']],
+       '预测作业的关键参数','harbor run -p <store>/tasks\n  --disable-verification\n  -n 3 --max-retries 0'],
+      ['h','03','Trial','逐题隔离作答','SingleStepTrial._run()','回收预测、简报和执行轨迹',
+       '一次 Trial 能调用几次模型？',
+       '这里的单步指一份任务指令、一次 Agent 运行。Agent 内部可以反复调用模型、执行命令。作答结束后，Harbor 回收声明的文件并保存轨迹。预测阶段设置 --disable-verification，跳过验证器。',
+       [['harbor/trial/queue.py:194','_execute_trial_with_retries()'],['harbor/trial/trial.py:469','Trial.create() → Trial.run()'],['harbor/trial/single_step.py:37','SingleStepTrial._run()']],
+       'BLG 对 DK 的这次 Trial','模型请求     12 次\nATIF 轨迹    15 步\n数值验证      0 次'],
+      ['b','04','Seal','核对整批答卷，写入收据','jobs.seal()','校验题目、概率和文件哈希，记录 Harbor 的实际完成时间。',
+       '封存后还可以修改预测吗？',
+       'Bench 要求整批 Trial 齐全且有效。原生 Agent 还要核对 ATIF 身份和网关记录。后续读取时用哈希检查改动，时间是否达标单列记录。存储目录需要交给可信的操作者。',
+       [['forecasting/offline/jobs.py','seal() → verify_inputs() → trials()'],['forecasting/offline/scoring.py','read_submission()'],['forecasting/offline/jobs.py','attest() · 后续由 sealed() 复核']],
+       '主机端记录','manifest.json   任务与冻结材料哈希\nreceipts.json   交卷时间、文件哈希\n                轨迹哈希、模型请求数'],
+      ['b','05a','可选 · 盲审','评价简报的依据','review() → vote()','裁判不经 Agent Harness，不调用工具',
+       '盲审模型怎样接入？',
+       '指定 --judge 后，裁判只读题面、相关资料、匿名预测、简报和评分要求，收不到赛果和轨迹。DeepSeek 直连 API，复用 RewardKit 生成提示、解析响应。其他裁判经 RewardKit 调用。',
+       [['forecasting/offline/cli.py','main() → review()'],['forecasting/offline/review.py','review_all() → packet()'],['forecasting/offline/review.py','vote() → deepseek() 或 arun_llm()'],['forecasting/offline/review.py','aggregate() · 每项三票取多数']],
+       'BLG 对 DK 的简报评审','reviews/<题目 ID>/result.json\n5 项 × 20 分 = 100 分\n首项还需两条有效引用，分数未校准'],
+      ['h','05b','有赛果 · 重评','用原答卷结算','harbor job regrade','新验证器计算命中率和概率得分',
+       '赛果到齐前就能开始吗？',
+       '能。Bench 先读已经提交的赛果。只要有新增可结算题，就给 Harbor 一套带结算信息的验证任务。仍无结果的题记为待结算。盲审和赛果打分互不依赖。',
+       [['forecasting/offline/jobs.py','regrade() → build_task()'],['harbor/cli/jobs.py:2947','regrade() → Job.create()'],['harbor/trial/regrade.py:702','RegradeTrial._run()']],
+       '单独结算已有的一批答卷','./bench offline settle \\\n  --source <原数据目录> \\\n  --store <原运行目录>'],
+      ['b','06','Report','汇总评测结果与轨迹','report()','按题比较不同模型与 Harness，待定项留空。',
+       '看板怎样关联每一道题？',
+       '按题目 ID，从收据找到对应 Trial。把预测、可选简报、盲审和最新结算结果拼在一起。只有问题集、冻结输入和评分策略一致，才能比较不同运行。ATIF 用于回放，轨迹长度不计分。',
+       [['forecasting/offline/report.py','report() → collect()'],['forecasting/offline/jobs.py','sealed()'],['forecasting/offline/report.py','trace_view() → prose()']],
+       '运行目录下的三个入口','dashboard.html   评测总览\nATIF.html        执行轨迹\nsummary.json     结构化结果']
+    ]
+  },
+  trial:{
+    title:'一个 <span>Trial</span>，怎样隔离作答？',
+    intro:'以 <b>Codex × DeepSeek</b> 为例。主容器不能直接上网，模型请求由独立网关转发。',
+    command:'task.toml  ·  [agent] user = "agent"  ·  [environment] network_mode = "no-network"',
+    example:'Harbor 适配器把 Codex 会话转成 15 步 ATIF。网关记录了 12 次请求。一次模型调用可能触发多条命令，轨迹步数和请求数会不同。',
+    selected:2, next:'grade', nextTitle:'看延迟结算',
+    rows:[['one',1,'left'],['twoway',3,'fork'],['pair',2,'both'],['one',1]],
+    nodes:[
+      ['h','01','Docker','为这一题启动环境','Trial._prepare()','Harbor 读取任务配置，按 Compose 定义启动 main 和 gateway。',
+       '谁负责启动两个容器？',
+       'Bench 生成 Dockerfile 和 Compose 配置。Harbor 创建单步试次，启动 Docker 环境、检查健康状态、准备适配器。每个试次使用自己的环境，主容器以 agent 用户作答，各题采用同一个模拟时钟起点。',
+       [['forecasting/native.py','configure_native()'],['harbor/trial/trial.py:641','Trial._prepare() → _setup_agent_environment()'],['harbor/environments/docker/docker.py:1014','DockerEnvironment.start()']],
+       '两个服务只共享套接字目录','main      仅回环网络\ngateway   连接模型服务\nrelay     存放 Unix socket'],
+      ['h','02','main · 执行','启动 Codex','Codex.run()','读 /evidence，用 shell 分析',
+       'Agent 实际看到了什么？',
+       'Harbor 把 instruction.md 的内容传给适配器。适配器运行 codex exec。Agent 可以在本地用 Python 或 shell 分析该题的只读材料。主容器拿到的 API Key 是占位值。',
+       [['harbor/trial/single_step.py:74','_run_agent()'],['harbor/trial/trial.py:700','_run_agent_phase()'],['harbor/agents/installed/codex.py:1932','Codex.run() → exec_as_agent()']],
+       '作答环境内的文件','/evidence/   公开题目和对局材料\n/app/        写入预测和可选简报'],
+      ['b','03','gateway · 转发','检查模型请求','Handler.do_POST()','核对工具，处理日期提示',
+       '没有外网，怎么请求模型？',
+       'Codex 请求回环地址。socat 把流量送到共享卷里的 Unix 套接字。网关校验模型和工具，移除可识别的环境日期，再用私有凭证访问模型。这层过滤无法消除模型记忆或所有时间线索。',
+       [['forecasting/native.py','ENTRYPOINT → /relay/inference'],['evaluation/cli/gateway.py','Handler.do_POST() → validate()'],['evaluation/cli/clock_policy.py','normalize_context()']],
+       'Codex 的请求路径','127.0.0.1:8787/v1/responses\n  ↕  socat → Unix socket\n/relay/inference\n  ↕  gateway → HTTPS\napi.deepseek.com/responses'],
+      ['m','04','API · 推理','返回模型响应','POST /responses','文本或下一次工具调用',
+       '谁在执行工具？',
+       '模型可返回工具调用。Codex 在 main 容器里执行命令，把观察结果带入下一轮请求。只有网关服务持有真实密钥。私有请求日志保留在主机，ATIF 从适配器日志另行生成。',
+       [['forecasting/offline/jobs.py','launch()'],['evaluation/cli/gateway.py','Handler.do_POST() → stream_upstream()'],['evaluation/cli/wire.py','WireLog.start()']],
+       '本地私有排查记录','wire/<题目 ID>/model-context.jsonl\n不放进任务材料或前端报告'],
+      ['h','05a','Artifacts · 答卷','回收声明的文件','ArtifactHandler.download_artifacts()','取回 prediction.json 和可选的 brief.md',
+       '为什么能在几天后重新打分？',
+       '我们在 task.toml 声明交付路径。Harbor 在销毁作答环境前复制文件并记录采集状态。重评时从这份记录恢复输入，不需要重建 Agent 的整个工作目录。',
+       [['forecasting/offline/dataset.py','build_task()'],['harbor/trial/single_step.py:62','_collect_artifacts()'],['harbor/trial/artifact_handler.py:140','download_artifacts()']],
+       '原 Trial 目录','artifacts/manifest.json\nartifacts/app/prediction.json\nartifacts/app/brief.md'],
+      ['h','05b','ATIF · 轨迹','转换会话日志','Codex.convert_trajectory()','提取消息、工具调用和返回内容',
+       '轨迹用来回答什么问题？',
+       'Codex 适配器把会话 JSONL 转为 ATIF。看板用调用 ID 把命令与返回值配对，展示可观察到的消息和操作。分析质量由匿名简报评审，轨迹本身不打分。',
+       [['harbor/trial/trial.py:1167','_sync_agent_output()'],['harbor/agents/installed/codex.py:1762','populate_context_post_run() → convert_trajectory()'],['forecasting/offline/report.py','trace_view()']],
+       '原 Trial 目录','agent/trajectory.json\n工具调用标识  tool_call_id\n返回关联标识  source_call_id'],
+      ['b','06','Seal','整批结束后核对并封存','jobs.seal()','用 Trial 的 result.json、答卷、ATIF 和网关记录核对交卷。',
+       '什么情况下封存会失败？',
+       '缺少任一题、Trial 报错、概率无效、应交的简报缺失，都会中止封存。原生适配器还会核对版本、模型成功响应和在线检索记录。失败试次保留在作业目录里。',
+       [['harbor/trial/trial.py:660','Trial._finalize()'],['forecasting/offline/jobs.py','seal() → trials()'],['forecasting/offline/jobs.py','attest()']],
+       '从收据找到原件','receipts.json → items[题目 ID].trial\njobs/forecast/<trial>/result.json']
+    ]
+  },
+  grade:{
+    title:'赛果出来后，如何<span>只重评</span>原答卷？',
+    intro:'原作业保留 Agent 的交卷文件。<b>harbor job regrade</b> 创建另一批试次，只启动验证环境。',
+    command:'./bench offline settle --source <原数据目录> --store <原运行目录>',
+    example:'实际胜者是 BLG，提交概率 0.36。Brier Reward = 1 − ½ × [(0.36 − 1)² + 0.64²] = 0.5904。首选 DK 未命中。盲审结果不会改变这两个分数。',
+    selected:3, next:'overview', nextTitle:'回整体流程',
+    rows:[['line',3,'right'],['one',1,'left'],['line',3,'right'],['one',1]],
+    nodes:[
+      ['b','01','Outcome','接收已知赛果','jobs.regrade()','校验题目 ID、选项与时间',
+       '只有部分赛果怎么办？',
+       '支持分批提交。主机校验赛果与题目是否匹配，拒绝覆盖已记录的结果。没有可结算题就返回。部分到齐时仍为全批生成验证任务，缺赛果的题只记录待结算状态。',
+       [['forecasting/offline/cli.py','main() → jobs.regrade()'],['forecasting/offline/jobs.py','sealed() → verify_inputs()'],['forecasting/core.py','settle()']],
+       '只在结算时读取','<题目名>.outcome.json\n  → outcomes/<题目 ID>.json'],
+      ['b','02','Tests','生成验证任务','build_task()','把答案和参考放入 tests/',
+       '什么时候才把答案交给验证器？',
+       '预测收卷后，Bench 用已冻结的题包重新生成任务目录。测试文件带上赛果、可用的市场参考与评分参数。作答阶段的原任务目录保持不变。',
+       [['forecasting/offline/jobs.py','regrade()'],['forecasting/offline/dataset.py','build_task(..., settlement=...)'],['production/build.py','CONFIG → [verifier]']],
+       '主机端的验证目录','verifiers/<批次>/<题目 ID>/tests/\n  question.json · settlement.json\n  test.sh\n  scoring.py · probability.py'],
+      ['h','03','Job','按题名匹配','harbor job regrade','关联原 Trial 和新验证任务',
+       'Harbor 怎样找到同一道题？',
+       'Bench 指定原作业目录和新的验证任务路径。Harbor 读取原 Trial 的 result.json，按 task_name 匹配新题目，创建带 source_trial 的试次配置。',
+       [['harbor/cli/jobs.py:2947','regrade()'],['harbor/job.py:518','Job._build_regrade_trial_configs()'],['harbor/trial/trial.py:469','Trial.create() → RegradeTrial']],
+       'Harbor 收到的输入','harbor job regrade\n  <store>/jobs/forecast\n  -p <store>/verifiers/<批次>'],
+      ['h','04','RegradeTrial','恢复已记录的交卷文件','_seed_from_source()','校验采集清单，复制原始文件。跳过整个 Agent 作答阶段。',
+       '为什么不会再调用预测模型？',
+       'RegradeTrial 替换了普通试次的准备和运行逻辑。准备阶段检查原记录并复制文件，运行阶段直接进入独立验证器。Harbor 使用占位的 NopAgent，全程不启动原作答环境。',
+       [['harbor/trial/regrade.py:377','RegradeTrial._prepare()'],['harbor/trial/regrade.py:403','_validate_regradable() → _seed_from_source()'],['harbor/trial/regrade.py:702','RegradeTrial._run()']],
+       '这里不执行 Codex','旧作业  jobs/forecast/<trial>/\n新作业  jobs/grade-…/<trial>/\n复用    agent/ 与 artifacts/'],
+      ['h','05','Verifier','启动独立容器','_run_separate_verifier()','把原答卷还原到 /app',
+       '验证器如何拿到输入？',
+       'Harbor 为这一题启动独立、无外网的验证环境。ArtifactHandler 按任务声明恢复交卷文件。Verifier 上传测试目录、执行测试脚本，从验证日志目录读取分数。',
+       [['harbor/trial/trial.py:1013','_run_separate_verifier()'],['harbor/trial/artifact_handler.py:177','upload_artifacts()'],['harbor/verifier/verifier.py:198','Verifier.verify()']],
+       '容器内的关键输入','/app/prediction.json\n/tests/question.json\n/tests/settlement.json'],
+      ['b','06','Scoring','计算独立指标','verify() → grade()','按真实结果和参考分布评分',
+       '谁定义预测好坏？',
+       '本项目负责公式。首选命中和 Brier Reward 使用实际赛果。Hybrid Log 等权考虑实际赛果和冻结市场分布，缺合格参考时留空。无赛果的题返回 settled = 0。',
+       [['tests/test.sh（运行时生成）','python3 /tests/scoring.py'],['forecasting/offline/scoring.py','verify() → grade()'],['forecasting/probability.py','top_choice_correct() · score()']],
+       'BLG 对 DK 的实际结果','首选命中       0\nBrier Reward   0.5904\nHybrid Log    −0.9023'],
+      ['h','07','Reward','读回分数','Verifier.verify()','解析 reward.json',
+       '一个任务能返回多个分数吗？',
+       '可以。测试脚本把多个数值键写入同一个 JSON 文件。Harbor 把各键封装到 VerifierResult.rewards，随后保存在这个重评 Trial 的结果文件。',
+       [['forecasting/offline/scoring.py','verify()'],['harbor/verifier/verifier.py:91','_parse_reward_json()'],['harbor/trial/trial.py:660','Trial._finalize()']],
+       '从容器到主机','/logs/verifier/reward.json\n  ↓\nresult.json → verifier_result.rewards'],
+      ['b','08','Report','对照原件复算并写入本地看板','jobs.regrade()','交卷文件哈希和分数均须一致。待结算题不计入赛果指标。',
+       '如何发现重评用错了答卷？',
+       'Bench 再次检查封存记录，对比重评和原作答目录的文件哈希。随后用原答卷在主机重算各项分数，与 Harbor 返回值逐项核对。全部通过后保存结果。',
+       [['forecasting/offline/jobs.py','regrade() → sealed() → grade()'],['forecasting/offline/report.py','collect()'],['forecasting/offline/report.py','report()']],
+       '每种结算进度单独保留','scores/<已知赛果数>.json\n  → summary.json\n  → dashboard.html · ATIF.html']
+    ]
+  }
+};
+const $ = selector => document.querySelector(selector);
+const labels = {b:'Bench 代码', h:'Harbor 源码', m:'模型服务'};
+const narrow = matchMedia('(max-width:1020px)');
+const escapeText = s => s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
+function connector(style, optional) {
+  const path = (d, dashed=false) => `<path class="${dashed?'dash':''}" d="${d}"/>`;
+  const arrow = x => `<polygon points="${x-5},28 ${x+5},28 ${x},36"/>`;
+  const stem = (x, dash=false) => path(`M${x} 2V29`, dash) + arrow(x);
+  const marks = {
+    left:stem(135), right:stem(745), both:stem(210,optional)+stem(670,optional),
+    fork:path('M135 2V10Q135 17 143 17H662Q670 17 670 25V29M210 17V29') + arrow(210)+arrow(670)
+  };
+  return style ? `<svg class="connector" aria-hidden="true" viewBox="0 0 880 38" preserveAspectRatio="none">${marks[style]}</svg>` : '';
+}
+function nodeHTML([kind,id,tag,title,code,hint],i,single) {
+  const name = `<span class="step-title">${title}</span>`;
+  const text = `<span class="hint">${hint}</span>`;
+  const symbol = `<code>${code}</code>`;
+  return `<button class="step ${kind}" data-step="${i}" aria-pressed="false">
+    <span class="kicker"><span class="number">${id}</span>${tag}</span>
+    ${single?`<span>${name}${text}</span>${symbol}`:`${name}${text}${symbol}`}</button>`;
+}
+function section(page) {
+  let n = 0;
+  const graph = page.rows.map(([kind,count,line])=>{
+    const nodes=page.nodes.slice(n,n+count).map(item=>nodeHTML(item,n++,count===1));
+    return `<div class="row ${kind}">${nodes.join('')}</div>`+connector(line,page===pages.overview);
+  });
+  return `<section><div class="intro">
+    <div><h1>${page.title}</h1><p>${page.intro}</p></div>
+    <div class="legend"><span class="b">本项目</span><span class="h">Harbor</span>${page===pages.trial?'<span class="m">外部模型</span>':''}</div>
+  </div>
+  <div class="layout"><div class="graph">
+    ${graph.join('')}
+    <div class="shelf"><code>${escapeText(page.command)}</code><span>点节点查源文件和函数 ↗</span></div>
+  </div><aside aria-live="polite" aria-label="源码解读"></aside></div>
+  <div class="sample"><b>实例 · BLG vs DK</b><span>${page.example}</span></div></section>`;
+}
+function select(section,page,i,show) {
+  const [kind,id,tag,,,,heading,description,chain,example,code]=page.nodes[i];
+  const panel=section.querySelector('aside');
+  const next=i+1<page.nodes.length?'<button data-shift="1">下一步 →</button>':`<a href="#${page.next}">${page.nextTitle} →</a>`;
+  section.querySelectorAll('.step').forEach((el,k)=>el.setAttribute('aria-pressed',i===k));
+  panel.innerHTML=`<div class="codehead"><span class="owner ${kind}">${labels[kind]}</span>
+    <span>${id}　/　${tag}</span><button class="close">关闭</button></div>
+    <h2>${heading}</h2><p>${description}</p>
+    <h3>源码位置</h3>
+    <ol>${chain.map(([path,fn])=>`<li><span>${path}</span><code>${fn}</code></li>`).join('')}</ol>
+    <div class="spec"><h3>${example}</h3><pre>${escapeText(code)}</pre></div>
+    <div class="walk"><button data-shift="-1" ${i?'':'disabled'}>← 上一步</button><span>${i+1} / ${page.nodes.length}</span>${next}</div>`;
+  if (show && narrow.matches) {
+    panel.classList.add('open');
+    panel.scrollTop=0;
+    panel.querySelector('.close').focus({preventScroll:true});
+  }
+}
+function draw(printing=false) {
+  const target=location.hash.slice(1);
+  const name=Object.hasOwn(pages,target)?target:'overview';
+  const list=printing?Object.values(pages):[pages[name]];
+  document.querySelectorAll('nav a').forEach(link=>link.hash==='#'+name?link.setAttribute('aria-current','page'):link.removeAttribute('aria-current'));
+  $('main').innerHTML=list.map(section).join('');
+  document.querySelectorAll('section').forEach((el,i)=>{
+    const page=list[i];
+    const judge=!printing && target==='review';
+    let active=judge?4:page.selected;
+    select(el,page,active,judge);
+    el.onclick=e=>{
+      const step=e.target.closest('[data-step]');
+      const shift=e.target.closest('[data-shift]');
+      if (step || shift) {
+        active=step?Number(step.dataset.step):active+Number(shift.dataset.shift);
+        select(el,page,active,true);
+        if (shift && !narrow.matches) el.querySelector(`[data-step="${active}"]`).focus({preventScroll:true});
+      }
+    };
+  });
+  if (!printing) window.scrollTo(0,0);
+}
+function dismiss(){
+  const panel=$('aside.open');
+  if (panel) {
+    panel.classList.remove('open');
+    $('.step[aria-pressed=true]').focus({preventScroll:true});
+  }
+}
+document.addEventListener('click',e=>{
+  if(e.target.matches('.close')||!e.composedPath().some(el=>el.matches?.('aside,.step')))dismiss();
+});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')dismiss()});
+narrow.addEventListener('change',dismiss);
+window.onhashchange=()=>draw();
+window.onbeforeprint=()=>draw(true);
+window.onafterprint=()=>draw();
+$('#print').onclick=()=>window.print();
+draw();
+</script>
+</body>
+</html>

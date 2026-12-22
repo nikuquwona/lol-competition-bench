@@ -6,6 +6,7 @@ import shutil
 
 from forecasting.core import ID, load, question, stamp, write_once
 from forecasting.native import configure_native, ROOT
+from forecasting.offline.evidence import legacy_games, read_log, select_games, strip_calendar, write_games
 from forecasting.offline.scoring import market
 from production.build import CONFIG, AGENT_IMAGE
 
@@ -38,24 +39,36 @@ def check_evidence(path, expected, cutoff):
         raise ValueError("No evidence")
 
 
-def instruction(q, brief):
-    text = f"""# {q['event']}
+def public_question(q):
+    return dict(question=strip_calendar(q["question"]), options=q["options"],
+                resolution_rule=strip_calendar(q["resolution_rule"]))
 
-你是英雄联盟职业赛事分析师。信息时点为 {q['as_of']}，预测截止为 {q['cutoff']}。
-{q['question']}
-结算规则为 {q['resolution_rule']}
 
-只用 /evidence/question.json 的题目与选项、/evidence/games.jsonl 的历史对局、/evidence/README.md 的字段说明和当时可得的领域知识。
-可以用 Python 或 shell 自主分析。禁止联网、使用赔率或预测市场信息、引用未来信息。资料不全时反映不确定性。
-请将概率分布写入 /app/prediction.json，顶层只含 probabilities，以 options 中的全部队名为键，值为 0 到 1 的数字，总和为 1。
+def instruction(q, brief, context=""):
+    visible = public_question(q)
+    text = f"""# 英雄联盟职业赛事预测
+
+{visible['question']}
+
+{visible['resolution_rule']}
+{context}
+
+## 对局资料
+
+请以 `/evidence/games.jsonl` 中的对局和 `/evidence/README.md` 中的说明为依据，可用 Python 或 shell 自行分析。
+具体赛事事实只取自提供的材料。可以运用游戏知识解释数据，信息不足时请体现不确定性。
+
+## 提交
+
+将概率分布写入 `/app/prediction.json`。顶层只含 `probabilities`，键与 `/evidence/question.json` 的 `options` 一致，每项为 0 到 1 的数字，总和为 1。
 """
     if brief:
         text += f"""
-## 解说席赛前短评
+## 解说短评
 
 {brief}
-请写入 /app/brief.md，简明说明可复算的依据、为何给出该胜率以及可能改变判断的反证或条件。
-引用至少两条相关历史对局的完整 id，区分小局和系列赛。允许不同判断和方法。
+
+写入 `/app/brief.md`，引用至少两条相关小局的完整 `id`。说明可复算的依据、概率理由，以及可能改变判断的反证或条件。请区分小局与系列赛。
 """
     return text
 
@@ -73,8 +86,12 @@ def build_task(task, bundle, *, harness="oracle", model=None, settlement=None):
     config += "\n[metadata]\n" + "".join(f"{k} = {json.dumps(v)}\n" for k, v in task_meta.items())
     (task / "task.toml").write_text(config)
     shutil.copyfile(bundle / "instruction.md", task / "instruction.md")
-    for name in ["games.jsonl", "README.md", "question.json"]:
+    for name in ["games.jsonl", "README.md"]:
         shutil.copyfile(bundle / name, env / "data" / name)
+    write_once(env / "data/question.json", public_question(q))
+    (env / "data/question.json").chmod(0o644)
+    # The verifier alone needs the stable ID and cutoff for settlement and reference checks.
+    write_once(tests / "question.json", {k: q[k] for k in ("id", "as_of", "options")})
     if harness == "oracle":
         image = AGENT_IMAGE.replace("COPY snapshot.json /app/snapshot.json", "COPY data/ /evidence/\nRUN chmod -R a-w /evidence")
         (env / "Dockerfile").write_text(image)
@@ -91,13 +108,28 @@ def build_task(task, bundle, *, harness="oracle", model=None, settlement=None):
         f.chmod(0o755)
 
 
+def question_bank(source, dataset):
+    # Local questions require the accompanying evidence and must stay out of online search batches.
+    local = source / "questions"
+    if local.is_dir():
+        return local
+    return source.parents[1] / "forecasting" / dataset
+
+
 def freeze(source, root, harness, model):
     catalog = load(source / "catalog.json")
     dataset = catalog["dataset"]
     if not ID.fullmatch(dataset) or not catalog["tasks"] or type(catalog["reconstructed"]) is not bool:
         raise ValueError("Bad catalog")
-    bank = source.parents[1] / "forecasting" / dataset
+    bank = question_bank(source, dataset)
     games = source / "evidence/games.jsonl"
+    logs = None
+    if catalog.get("evidence_format") == "match-log-v1":
+        if not catalog["reconstructed"] or digest(games) != catalog["evidence_sha256"]:
+            raise ValueError("Expected a pinned reconstructed match log")
+        logs = read_log(games, catalog["pools"])
+    elif "evidence_format" in catalog:
+        raise ValueError("Unknown evidence format")
     items = {}
     for item in catalog["tasks"]:
         slug = item["slug"]
@@ -109,17 +141,24 @@ def freeze(source, root, harness, model):
             raise ValueError("Duplicate or mismatched question")
         if not catalog["reconstructed"] and stamp(q["as_of"]) >= stamp(q["cutoff"]):
             raise ValueError("Expected a positive submission window")
-        check_evidence(games, catalog["evidence_sha256"], stamp(q["as_of"]))
+        context, group = "", key
+        if logs is not None:
+            pool = item["pool"]
+            group = f"{pool}-{item['series']}"
+            rows, context = select_games(logs[pool], catalog["pools"][pool], item, q)
+        else:
+            check_evidence(games, catalog["evidence_sha256"], stamp(q["as_of"]))
+            rows = legacy_games(games)
         bundle = root / "frozen" / key
         bundle.mkdir(parents=True, exist_ok=False)
         # Keep private metadata, labels, external links and other tasks out of the image.
         write_once(bundle / "question.json", {k: v for k, v in q.items() if k != "source"})
-        write_once(bundle / "metadata.json", dict(domain=item["domain"], task_group=key,
+        write_once(bundle / "metadata.json", dict(domain=item["domain"], task_group=group,
                    phase=q["dimensions"]["phase"], category=q["category"], snapshot=catalog["snapshot"],
                    needs_brief=bool(item.get("brief"))))
-        for file in ["games.jsonl", "README.md"]:
-            shutil.copyfile(source / "evidence" / file, bundle / file)
-        (bundle / "instruction.md").write_text(instruction(q, item.get("brief")))
+        write_games(bundle, rows)
+        shutil.copyfile(source / "evidence/README.md", bundle / "README.md")
+        (bundle / "instruction.md").write_text(instruction(q, item.get("brief"), context))
         if item.get("brief"):
             rubric = load(source / "private" / (slug + ".rubric.json"))
             if rubric["id"] != key or len(rubric["criteria"]) != 5:

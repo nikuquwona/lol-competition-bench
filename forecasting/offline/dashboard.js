@@ -26,14 +26,14 @@ const paths = {
   read:'M4 3h11l5 5v13H4z M14 3v6h6 M8 13h8 M8 17h6'
 };
 const icon = (k,n=16) => `<svg aria-hidden="true" width="${n}" height="${n}" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="${paths[k]}"/></svg>`;
-const tags = {'Bilibili Gaming':'BLG','Dplus KIA':'DK','Gen.G Esports':'GEN','Karmine Corp':'KC','Invictus Gaming':'IG','Top Esports':'TES'};
+const tags = {'KT Rolster':'KT',"Anyone's Legend":'AL','CTBC Flying Oyster':'CFO','Gen.G':'GEN','G2 Esports':'G2','LNG Esports':'LNG','Weibo Gaming':'WBG','Hanwha Life Esports':'HLE','FlyQuest':'FLY','Bilibili Gaming':'BLG','Dplus KIA':'DK','Gen.G Esports':'GEN','Karmine Corp':'KC','Invictus Gaming':'IG','Top Esports':'TES'};
 const short = name => tags[name] || name || '—';
 const colors = {BLG:'#71b1ff',DK:'#64e1bc',GEN:'#efc575',LYON:'#b294ff',IG:'#e7ecf2',TES:'#fa986a',T1:'#ff7683',KC:'#76d6fa'};
 const team = name => `<span class="team" title="${esc(name)}"><i style="--team:${colors[short(name)] || '#91a3b9'}"></i>${esc(short(name))}</span>`;
 const options = c => Object.entries(c.probabilities);
 const ranked = c => options(c).sort((a,b)=>b[1]-a[1]);
 const duel = c => options(c).length === 2;
-const matchName = c => duel(c) ? options(c).map(([k])=>short(k)).join(' vs ') : c.domain==='tournament' ? '八强夺冠' : c.event;
+const matchName = c => classics ? c.event : duel(c) ? options(c).map(([k])=>short(k)).join(' vs ') : c.domain==='tournament' ? '八强夺冠' : c.event;
 const model = r => r.model==='deepseek-flash' ? 'DeepSeek Flash' : (r.model || '均匀概率');
 const harness = r => r.model ? [r.harness.charAt(0).toUpperCase()+r.harness.slice(1),r.version].filter(Boolean).join(' ') : 'Oracle';
 const identity = r => model(r)+' · '+harness(r);
@@ -41,7 +41,8 @@ const pairs = {overview:'评测总览',review:'单题复盘',trace:'ATIF 轨迹'
 const fields = {accuracy:'首选命中率', brier_reward:'Brier Reward', hybrid_log:'Hybrid Log', rubric:'Rubric'};
 const score = (field,v) => field==='accuracy'?pct(v):field==='rubric'&&v!=null?+v.toFixed(1)+'/100':num(v);
 const t0 = runs[0], year = t0.dataset.match(/^worlds-(\d{4})-pickems$/);
-const event = year ? year[1]+' 全球总决赛' : t0.dataset;
+const classics = t0.dataset==='worlds-classics';
+const event = classics ? '全球总决赛 · 经典对局' : year ? year[1]+' 全球总决赛' : t0.dataset;
 const state = {page:'overview',run:0,q:0,tab:'task',step:0,tool:0,search:'',filter:'all',source:false};
 const run = ()=>runs[state.run], question = ()=>run().cases[state.q];
 const select = (id,label,items,current) => `<label class="choice">${icon('down',14)}<select id="${id}" aria-label="${label}">${items.map(([k,v])=>`<option value="${k}" ${k===current?'selected':''}>${esc(v)}</option>`).join('')}</select></label>`;
@@ -67,6 +68,7 @@ function versus(c,i) {
   const [[a,p],[b,q]]=options(c);
   const side=(name,chance,rev)=>`<div class="side ${rev?'reverse':''}">${team(name)}<span class="percent ${chance>.5?'fav':''}">${pct(chance)}</span></div>`;
   return `<button data-case="${i}" class="duel" aria-label="复盘 ${esc(matchName(c))}">
+    ${classics?`<span class="caseTitle">${esc(c.event)}</span>`:''}
     <div class="matchup">${side(a,p,false)}
       <span class="splitbar"><i class="${p>q?'pick':''}" style="width:${p*100}%"></i><i class="${q>p?'pick':''}" style="width:${q*100}%"></i></span>
     ${side(b,q,true)}</div><div class="end"><b>${esc(short(c.winner))}</b>${status(c)}${icon('right',15)}</div></button>`;
@@ -81,10 +83,10 @@ function overview(){
   const metricHead=Object.entries(fields).map(([k,v])=>`<th>${v}<small>${k==='rubric'?'分析简报':k==='hybrid_log'?'含市场参考':'已结算'} · ${Math.max(...runs.map(y=>y.metrics[k].n))} 题</small></th>`).join('');
   const board=`<section class="panel board"><div class="scroll"><table><thead><tr><th>模型</th><th>Harness</th>${metricHead}<th>ATIF<small>轨迹覆盖</small></th></tr></thead>
     <tbody>${runs.map(leaderboard).join('')}</tbody></table></div></section>`;
-  const matchCards=matches.length?`<section class="panel matches"><div class="row"><h3>系列赛胜负</h3><span class="muted">实际胜者　 /　 结果</span></div>${matches.map(({c,i})=>versus(c,i)).join('')}</section>`:'';
-  const fieldsMulti=multi.map(({c,i})=>`<button data-case="${i}" class="panel field"><span class="row"><strong>${esc(matchName(c))}概率</strong><span class="muted">${icon('trophy',14)} 实际胜者 ${icon('right',14)}</span></span>${distribution(c)}</button>`).join('');
+  const matchCards=matches.length?`<section class="panel matches"><div class="row"><h3>${classics?'对局与局数':'系列赛胜负'}</h3><span class="muted">实际结果　 /　 命中情况</span></div>${matches.map(({c,i})=>versus(c,i)).join('')}</section>`:'';
+  const fieldsMulti=multi.map(({c,i})=>`<button data-case="${i}" class="panel field"><span class="row"><strong>${esc(matchName(c))}概率</strong><span class="muted">${icon('trophy',14)} 实际结果 ${icon('right',14)}</span></span>${distribution(c)}</button>`).join('');
   return `<div class="hero"><div class="wrap"><div class="illustration">${$('art').innerHTML}</div>
-    <div class="heroText"><div class="eyebrow"><i></i>${year?'WORLDS  '+year[1]+'　/　PICK’EM':'LEAGUE OF LEGENDS'}</div>
+    <div class="heroText"><div class="eyebrow"><i></i>${classics?'WORLDS　/　2024 + 2025':year?'WORLDS  '+year[1]+'　/　PICK’EM':'LEAGUE OF LEGENDS'}</div>
       <h1>${esc(event)}</h1><div class="facts"><span>${icon('stack')}${all.length} 道题 · ${settled} 已结算</span>
       <span>${icon('time')}${cutoff.size===1?'资料截至 '+esc(when(r.cases[0].as_of)):'多个预测时点'}</span></div>
     </div></div></div>
@@ -92,7 +94,7 @@ function overview(){
     ${board}
     <div class="row heading"><h2>逐题预测</h2>${agentSelect()}</div>
     <div class="panels ${matches.length&&multi.length?'both':''}">${matchCards}${fieldsMulti}</div>
-    <div class="foot">首选概率以亮色显示。并列命中按选项数平分，缺失参考的题目不计 Hybrid Log。</div></div>`;
+    <div class="foot">${classics?"同一场比赛的多道题彼此相关，汇总按题平均。":""}首选概率以亮色显示。并列命中按选项数平分，缺失参考的题目不计 Hybrid Log。</div></div>`;
 }
 
 function toolbar(c){
@@ -126,7 +128,7 @@ function review(){
       <b>${tied>1?'并列':esc(short(v[0][0]))}　${pct(v[0][1])}</b></button>`;
   }).join('');
   return `<div class="wrap">${toolbar(c)}<div class="columns">
-    <aside class="panel prediction"><div class="row"><h3>提交概率</h3><span class="muted">${icon('trophy',15)} 实际胜者</span></div>
+    <aside class="panel prediction"><div class="row"><h3>提交概率</h3><span class="muted">${icon('trophy',15)} 实际结果</span></div>
       ${distribution(c)}
       <div class="points">${Object.entries(fields).map(([k,v])=>`<div><small>${v}</small><b>${score(k,k==='rubric'?c.review?.rubric:c.rewards[k])}</b></div>`).join('')}</div>
       <h3>各配置首选</h3>${compare}
@@ -303,7 +305,7 @@ $('close').onclick=()=>$('help').close();
 $('rules').onclick=()=>{
   $('explain').innerHTML=`<p>数据集 <code>${esc(t0.dataset)}</code> · ${esc(t0.snapshot)}</p>
   <p>${t0.reconstructed?'这批数据是赛后重建的历史回放，模型可能记得结果。仅用于诊断，不能据此给出正式排名。':'按实际交卷时间记录，尚未结算的题不计入赛果指标。'}</p>
-  <h3>首选命中率</h3><p>实际胜者是概率最高的选项时得 1 分。若有 k 个选项并列第一且包含胜者，得 1/k 分。均匀概率基线每题平分概率。</p>
+  <h3>首选命中率</h3><p>实际结果是概率最高的选项时得 1 分。若有 k 个选项并列第一且包含胜者，得 1/k 分。均匀概率基线每题平分概率。</p>
   <h3>Brier Reward</h3><p>衡量预测概率与实际赛果的接近程度，越高越好。计算方式为 1 − ½ Σ (pᵢ − yᵢ)²。</p>
   <h3>Hybrid Log</h3><p>真实赛果占 ${pct(t0.policy.lambda)}，隐藏的赛前市场分布占 ${pct(1-t0.policy.lambda)}。对数分数越接近零越好，没有可靠参考的题目留空。</p>
   <h3>Rubric</h3><p>只评任务要求的匿名简报。五项各 20 分，按三次盲审的逐项多数票计分。未经人工校准的裁判结果仅用于诊断。</p>

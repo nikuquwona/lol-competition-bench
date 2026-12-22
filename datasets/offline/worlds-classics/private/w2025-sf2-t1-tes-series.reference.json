@@ -1,0 +1,14 @@
+{
+  "question_id": "w2025-sf2-t1-tes-series",
+  "observed_at": "2025-11-01T12:00:00Z",
+  "bucket_seconds": 10800,
+  "p": {
+    "T1": 0.735,
+    "Top Esports": 0.265
+  },
+  "sources": [
+    "https://data-api.polymarket.com/v2/prices-history?token_id=100933044118676866092405901166122405733479195953381573291093648286493262711966&as_of=1762041600",
+    "https://data-api.polymarket.com/v2/prices-history?token_id=6431676369599049283732726872789806380336739678538205830878948889258880760301&as_of=1762041600"
+  ],
+  "status": "retrospective_sample_only"
+}

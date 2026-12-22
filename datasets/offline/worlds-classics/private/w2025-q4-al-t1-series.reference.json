@@ -1,0 +1,14 @@
+{
+  "question_id": "w2025-q4-al-t1-series",
+  "observed_at": "2025-10-30T12:00:00Z",
+  "bucket_seconds": 10800,
+  "p": {
+    "Anyone's Legend": 0.515,
+    "T1": 0.485
+  },
+  "sources": [
+    "https://data-api.polymarket.com/v2/prices-history?token_id=54027634480901265800282608109717005006002103524737008017293750051061086996140&as_of=1761868800",
+    "https://data-api.polymarket.com/v2/prices-history?token_id=102308952779038850228652739886171096398192700873750717123962185272651200875754&as_of=1761868800"
+  ],
+  "status": "retrospective_sample_only"
+}

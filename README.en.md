@@ -2,35 +2,28 @@
 
 [简体中文](README.md) · **English**
 
-Compare **model × harness** on real League of Legends forecasts and analyst briefs using the same evidence at the same point in time. Contributors can publish questions before the outcome exists.
+Compare **model × harness** as League of Legends analysts. Each entrant works from the same evidence. Score probabilities against results, blind-review the analysis separately, and replay observable actions via ATIF.
 
-```text
-Event questions + frozen evidence
-           ↓
-Harbor Job → one trial per question → seal forecasts, briefs and ATIF
-                                       ├─ blind review of briefs
-                                       └─ outcomes → Harbor Regrade
-                                                      ↓
-                                       reports, comparisons and traces
-```
+[Architecture diagram (Chinese)](figures/analyst-architecture-zh.png) · [Interactive Harbor walkthrough (Chinese)](docs/harbor-flow.html) · [Worlds Classics](datasets/offline/worlds-classics/) · [Five-task pilot](datasets/offline/worlds-2026/)
 
-The [five-task pilot](datasets/offline/worlds-2026/) uses Worlds Pick’Ems. Four quarterfinals require win probabilities and a broadcast brief. The title question needs an eight-team distribution only. The 85 games were reconstructed after the event. The original information and submission cutoffs coincide, so these examples are diagnostic replays.
+**Worlds Classics** covers all 14 knockout series at Worlds 2024 and 2025. Its 24 questions ask who wins the series, who wins Game 3, or whether the series goes to five games. Each task exposes a subset of 340 games. For example, analysts forecasting Game 3 of T1 vs KT can study both opening games and assess which champions remain available under Fearless Draft.
 
-## Run the pilot
+## Run a benchmark
 
 Use Python 3.12, Docker and Compose. Choose a fresh store per attempt. Oracle submits uniform probabilities and needs no credentials.
 
 ```sh
 uv venv --python 3.12 .venv
 uv pip install --python .venv/bin/python harbor==0.25.0 harbor-rewardkit==0.2.4
-./bench offline run --store .work/uniform
+./bench offline run --store .work/uniform  # five tasks by default
+./bench offline run --source datasets/offline/worlds-classics --store .work/classics-uniform
 
 # Set DEEPSEEK_API_KEY first. Inference and optional judging use paid API calls.
 ./bench offline run --store .work/flash --agent codex --model deepseek-flash \
   --judge deepseek/deepseek-v4-pro --compare .work/uniform
 ```
 
-Open `.work/flash/dashboard.html` for comparisons, forecasts and blind review. Open `ATIF.html` directly to search recorded calls, inspect outputs and filter failures. Both pages work offline. Toggle between Markdown and source text for instructions, briefs, judge comments and agent messages. The structured export `summary.json` preserves original text. Inspect local reports before sharing model output. Keep raw inference logs private.
+When running Worlds Classics in stages, pass the same `--source` to `forecast` and `settle`. Open `.work/flash/dashboard.html` for comparisons, forecasts and blind review. Open `ATIF.html` directly to search recorded calls, inspect outputs and filter failures. Both pages work offline. Toggle between Markdown and source text for instructions, briefs, judge comments and agent messages. The structured export `summary.json` preserves original text. Inspect local reports before sharing model output. Keep raw inference logs private.
 
 ## Delayed outcomes
 
@@ -59,4 +52,6 @@ The pilot reports per-question means and coverage separately. The market referen
 
 Online searches previously surfaced updates written after the event. In the HLE–T1 and AL qualification cases, the model explicitly rejected exposed outcomes and chose the opposite answers. Both runs remained contaminated. The [earlier protocol and incident notes](https://github.com/nikuquwona/lol-competition-bench/blob/db3072bb51de1a037eaad991bca8dacaead64224/README.en.md) describe the legacy `./bench forecasting` workflow.
 
-Agents now receive the task and a frozen evidence pack. An isolated gateway handles inference. Market prices, outcomes and rubrics stay outside the agent workspace. Judges see the task, relevant evidence and anonymous submissions. ATIF supports audits without affecting scores. Offline evidence cannot remove prior model knowledge.
+Agents now receive the task and a frozen evidence pack. An isolated gateway handles inference. Market prices, outcomes and rubrics stay outside the agent workspace. The judge reads anonymous submissions and relevant evidence directly without an agent harness.
+
+Offline tasks omit calendar dates but retain patches, game order and format. The gateway strips recognized harness date reminders. The organizer retains real timestamps for filtering and settlement. Historical reconstructions are diagnostic because models may recall the outcome.

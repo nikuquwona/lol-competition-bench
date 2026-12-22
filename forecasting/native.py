@@ -76,7 +76,7 @@ def configure_native(q, task, harness, model, provider, mode):
     gateway = env / "gateway"
     gateway.mkdir()
     for name in ("gateway.py", "fixture.py", "wire.py", "search.py", "clock_policy.py"):
-        if offline and name in {"search.py", "fixture.py"}:
+        if offline and (name == "search.py" or name == "fixture.py" and mode != "fixture"):
             continue
         shutil.copyfile(ROOT / "evaluation/cli" / name, gateway / name)
     (gateway / "boot.py").write_text(GATEWAY_BOOT)
@@ -99,12 +99,14 @@ def configure_native(q, task, harness, model, provider, mode):
         "volumes": {"relay": {}},
     }
     if offline:
+        # The real cutoff belongs to the organizer. Keep a common sandbox clock across events.
+        service["services"]["main"]["environment"]["FAKETIME"] = "@2000-01-01 00:00:00"
         service["services"]["gateway"]["volumes"][-1] = "${BENCH_WIRE_DIR}/" + q["id"] + ":/private-wire"
     if mode == "fixture":
         import shlex
         answer = json.dumps({"probabilities": {option: 1 / len(q["options"]) for option in q["options"]}})
         service["services"]["gateway"]["environment"] = {
-            "BENCH_FIXTURE_MCP": "1",
+            "BENCH_FIXTURE_MCP": "0" if offline else "1",
             "BENCH_FIXTURE_COMMAND": "printf %s " + shlex.quote(answer) + " > /app/prediction.json"
         }
     (env / "docker-compose.yaml").write_text(json.dumps(service, ensure_ascii=False, indent=2))

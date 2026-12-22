@@ -1,0 +1,366 @@
+{
+  "w2024-q1-lng-wbg": {
+    "teams": [
+      "LNG Esports",
+      "Weibo Gaming"
+    ],
+    "stage": "八强赛",
+    "game_ids": [
+      "LOLTMNT05_89822",
+      "LOLTMNT05_89823",
+      "LOLTMNT05_88881",
+      "LOLTMNT05_89824"
+    ],
+    "starts": [
+      "2024-10-17T12:16:56+00:00",
+      "2024-10-17T13:12:29+00:00",
+      "2024-10-17T14:16:22+00:00",
+      "2024-10-17T15:13:32+00:00"
+    ],
+    "winners": [
+      "Weibo Gaming",
+      "LNG Esports",
+      "Weibo Gaming",
+      "Weibo Gaming"
+    ],
+    "bracket": "https://gol.gg/tournament/tournament-matchlist/Worlds%20Main%20Event%202024/"
+  },
+  "w2024-q2-blg-hle": {
+    "teams": [
+      "Bilibili Gaming",
+      "Hanwha Life Esports"
+    ],
+    "stage": "八强赛",
+    "game_ids": [
+      "LOLTMNT05_88903",
+      "LOLTMNT05_89856",
+      "LOLTMNT05_89857",
+      "LOLTMNT05_88905"
+    ],
+    "starts": [
+      "2024-10-18T12:14:53+00:00",
+      "2024-10-18T13:09:50+00:00",
+      "2024-10-18T13:56:23+00:00",
+      "2024-10-18T14:54:46+00:00"
+    ],
+    "winners": [
+      "Hanwha Life Esports",
+      "Bilibili Gaming",
+      "Bilibili Gaming",
+      "Bilibili Gaming"
+    ],
+    "bracket": "https://gol.gg/tournament/tournament-matchlist/Worlds%20Main%20Event%202024/"
+  },
+  "w2024-q3-t1-tes": {
+    "teams": [
+      "T1",
+      "Top Esports"
+    ],
+    "stage": "八强赛",
+    "game_ids": [
+      "LOLTMNT05_89869",
+      "LOLTMNT05_89870",
+      "LOLTMNT05_88932"
+    ],
+    "starts": [
+      "2024-10-19T12:15:26+00:00",
+      "2024-10-19T13:08:41+00:00",
+      "2024-10-19T14:02:39+00:00"
+    ],
+    "winners": [
+      "T1",
+      "T1",
+      "T1"
+    ],
+    "bracket": "https://gol.gg/tournament/tournament-matchlist/Worlds%20Main%20Event%202024/"
+  },
+  "w2024-q4-fly-gen": {
+    "teams": [
+      "FlyQuest",
+      "Gen.G"
+    ],
+    "stage": "八强赛",
+    "game_ids": [
+      "LOLTMNT05_88946",
+      "LOLTMNT05_88947",
+      "LOLTMNT05_88948",
+      "LOLTMNT05_88950",
+      "LOLTMNT05_88951"
+    ],
+    "starts": [
+      "2024-10-20T12:16:21+00:00",
+      "2024-10-20T13:09:10+00:00",
+      "2024-10-20T14:00:36+00:00",
+      "2024-10-20T15:07:15+00:00",
+      "2024-10-20T15:56:55+00:00"
+    ],
+    "winners": [
+      "FlyQuest",
+      "Gen.G",
+      "FlyQuest",
+      "Gen.G",
+      "Gen.G"
+    ],
+    "bracket": "https://gol.gg/tournament/tournament-matchlist/Worlds%20Main%20Event%202024/"
+  },
+  "w2024-sf1-blg-wbg": {
+    "teams": [
+      "Bilibili Gaming",
+      "Weibo Gaming"
+    ],
+    "stage": "半决赛",
+    "game_ids": [
+      "LOLTMNT05_90077",
+      "LOLTMNT05_90079",
+      "LOLTMNT05_91047"
+    ],
+    "starts": [
+      "2024-10-26T12:22:30+00:00",
+      "2024-10-26T13:24:32+00:00",
+      "2024-10-26T14:16:24+00:00"
+    ],
+    "winners": [
+      "Bilibili Gaming",
+      "Bilibili Gaming",
+      "Bilibili Gaming"
+    ],
+    "bracket": "https://gol.gg/tournament/tournament-matchlist/Worlds%20Main%20Event%202024/"
+  },
+  "w2024-sf2-gen-t1": {
+    "teams": [
+      "Gen.G",
+      "T1"
+    ],
+    "stage": "半决赛",
+    "game_ids": [
+      "LOLTMNT05_90106",
+      "LOLTMNT05_91067",
+      "LOLTMNT05_91068",
+      "LOLTMNT05_90107"
+    ],
+    "starts": [
+      "2024-10-27T13:17:55+00:00",
+      "2024-10-27T14:06:53+00:00",
+      "2024-10-27T14:54:16+00:00",
+      "2024-10-27T15:45:25+00:00"
+    ],
+    "winners": [
+      "T1",
+      "Gen.G",
+      "T1",
+      "T1"
+    ],
+    "bracket": "https://gol.gg/tournament/tournament-matchlist/Worlds%20Main%20Event%202024/"
+  },
+  "w2024-f-blg-t1": {
+    "teams": [
+      "Bilibili Gaming",
+      "T1"
+    ],
+    "stage": "决赛",
+    "game_ids": [
+      "LOLTMNT05_90304",
+      "LOLTMNT05_91213",
+      "LOLTMNT05_90306",
+      "LOLTMNT05_91214",
+      "LOLTMNT05_90307"
+    ],
+    "starts": [
+      "2024-11-02T14:35:39+00:00",
+      "2024-11-02T15:27:49+00:00",
+      "2024-11-02T16:14:54+00:00",
+      "2024-11-02T17:01:42+00:00",
+      "2024-11-02T17:53:48+00:00"
+    ],
+    "winners": [
+      "Bilibili Gaming",
+      "T1",
+      "Bilibili Gaming",
+      "T1",
+      "T1"
+    ],
+    "bracket": "https://gol.gg/tournament/tournament-matchlist/Worlds%20Main%20Event%202024/"
+  },
+  "w2025-q1-gen-hle": {
+    "teams": [
+      "Gen.G",
+      "Hanwha Life Esports"
+    ],
+    "stage": "八强赛",
+    "game_ids": [
+      "LOLTMNT01_303065",
+      "LOLTMNT01_303066",
+      "LOLTMNT01_303068",
+      "LOLTMNT01_302140"
+    ],
+    "starts": [
+      "2025-10-28T07:13:37+00:00",
+      "2025-10-28T08:07:57+00:00",
+      "2025-10-28T09:29:35+00:00",
+      "2025-10-28T10:23:11+00:00"
+    ],
+    "winners": [
+      "Gen.G",
+      "Gen.G",
+      "Hanwha Life Esports",
+      "Gen.G"
+    ],
+    "bracket": "https://gol.gg/tournament/tournament-matchlist/Worlds%202025%20Main%20Event/"
+  },
+  "w2025-q2-cfo-kt": {
+    "teams": [
+      "CTBC Flying Oyster",
+      "KT Rolster"
+    ],
+    "stage": "八强赛",
+    "game_ids": [
+      "LOLTMNT01_303118",
+      "LOLTMNT01_303120",
+      "LOLTMNT01_302189"
+    ],
+    "starts": [
+      "2025-10-29T07:13:13+00:00",
+      "2025-10-29T08:05:49+00:00",
+      "2025-10-29T08:51:13+00:00"
+    ],
+    "winners": [
+      "KT Rolster",
+      "KT Rolster",
+      "KT Rolster"
+    ],
+    "bracket": "https://gol.gg/tournament/tournament-matchlist/Worlds%202025%20Main%20Event/"
+  },
+  "w2025-q3-g2-tes": {
+    "teams": [
+      "G2 Esports",
+      "Top Esports"
+    ],
+    "stage": "八强赛",
+    "game_ids": [
+      "LOLTMNT01_302227",
+      "LOLTMNT01_303163",
+      "LOLTMNT01_303164",
+      "LOLTMNT01_303171"
+    ],
+    "starts": [
+      "2025-10-30T07:15:39+00:00",
+      "2025-10-30T08:07:18+00:00",
+      "2025-10-30T09:00:20+00:00",
+      "2025-10-30T09:49:47+00:00"
+    ],
+    "winners": [
+      "Top Esports",
+      "G2 Esports",
+      "Top Esports",
+      "Top Esports"
+    ],
+    "bracket": "https://gol.gg/tournament/tournament-matchlist/Worlds%202025%20Main%20Event/"
+  },
+  "w2025-q4-al-t1": {
+    "teams": [
+      "Anyone's Legend",
+      "T1"
+    ],
+    "stage": "八强赛",
+    "game_ids": [
+      "LOLTMNT01_303213",
+      "LOLTMNT01_302251",
+      "LOLTMNT01_303214",
+      "LOLTMNT01_303216",
+      "LOLTMNT01_303219"
+    ],
+    "starts": [
+      "2025-10-31T07:14:12+00:00",
+      "2025-10-31T08:09:30+00:00",
+      "2025-10-31T09:02:21+00:00",
+      "2025-10-31T10:00:13+00:00",
+      "2025-10-31T11:04:15+00:00"
+    ],
+    "winners": [
+      "T1",
+      "Anyone's Legend",
+      "Anyone's Legend",
+      "T1",
+      "T1"
+    ],
+    "bracket": "https://gol.gg/tournament/tournament-matchlist/Worlds%202025%20Main%20Event/"
+  },
+  "w2025-sf1-gen-kt": {
+    "teams": [
+      "Gen.G",
+      "KT Rolster"
+    ],
+    "stage": "半决赛",
+    "game_ids": [
+      "LOLTMNT01_303255",
+      "LOLTMNT01_303257",
+      "LOLTMNT01_303258",
+      "LOLTMNT01_302318"
+    ],
+    "starts": [
+      "2025-11-01T07:16:36+00:00",
+      "2025-11-01T08:23:49+00:00",
+      "2025-11-01T09:23:46+00:00",
+      "2025-11-01T10:13:17+00:00"
+    ],
+    "winners": [
+      "KT Rolster",
+      "Gen.G",
+      "KT Rolster",
+      "KT Rolster"
+    ],
+    "bracket": "https://gol.gg/tournament/tournament-matchlist/Worlds%202025%20Main%20Event/"
+  },
+  "w2025-sf2-t1-tes": {
+    "teams": [
+      "T1",
+      "Top Esports"
+    ],
+    "stage": "半决赛",
+    "game_ids": [
+      "LOLTMNT01_303337",
+      "LOLTMNT01_303341",
+      "LOLTMNT01_303342"
+    ],
+    "starts": [
+      "2025-11-02T07:15:05+00:00",
+      "2025-11-02T08:12:46+00:00",
+      "2025-11-02T09:00:36+00:00"
+    ],
+    "winners": [
+      "T1",
+      "T1",
+      "T1"
+    ],
+    "bracket": "https://gol.gg/tournament/tournament-matchlist/Worlds%202025%20Main%20Event/"
+  },
+  "w2025-f-kt-t1": {
+    "teams": [
+      "KT Rolster",
+      "T1"
+    ],
+    "stage": "决赛",
+    "game_ids": [
+      "LOLTMNT01_307101",
+      "LOLTMNT01_307103",
+      "LOLTMNT01_306141",
+      "LOLTMNT01_307104",
+      "LOLTMNT01_307105"
+    ],
+    "starts": [
+      "2025-11-09T07:32:16+00:00",
+      "2025-11-09T08:32:00+00:00",
+      "2025-11-09T09:39:12+00:00",
+      "2025-11-09T10:39:17+00:00",
+      "2025-11-09T11:31:30+00:00"
+    ],
+    "winners": [
+      "T1",
+      "KT Rolster",
+      "KT Rolster",
+      "T1",
+      "T1"
+    ],
+    "bracket": "https://gol.gg/tournament/tournament-matchlist/Worlds%202025%20Main%20Event/"
+  }
+}

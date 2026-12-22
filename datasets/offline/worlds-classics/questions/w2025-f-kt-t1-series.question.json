@@ -1,0 +1,19 @@
+{
+  "id": "w2025-f-kt-t1-series",
+  "dataset": "worlds-classics",
+  "event": "2025 决赛 · KT vs T1 · 系列赛",
+  "category": "series_winner",
+  "question": "全球总决赛冠军战，KT Rolster 与 T1 进行 BO5。哪支队伍能赢下系列赛？",
+  "options": [
+    "KT Rolster",
+    "T1"
+  ],
+  "as_of": "2025-11-09T00:00:00Z",
+  "cutoff": "2025-11-09T00:00:00Z",
+  "source": "https://polymarket.com/event/lol-t1-kt-2025-11-09",
+  "resolution_rule": "先赢下三局的队伍获胜。",
+  "dimensions": {
+    "phase": "pre_series",
+    "subject": "team"
+  }
+}

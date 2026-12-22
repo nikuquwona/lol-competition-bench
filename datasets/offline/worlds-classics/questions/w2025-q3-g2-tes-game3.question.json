@@ -1,0 +1,19 @@
+{
+  "id": "w2025-q3-g2-tes-game3",
+  "dataset": "worlds-classics",
+  "event": "2025 八强赛 · G2 vs TES · 第三局",
+  "category": "game_winner",
+  "question": "全球总决赛八强赛，G2 Esports 与 Top Esports 进行 BO5。哪支队伍能赢下第三局？",
+  "options": [
+    "G2 Esports",
+    "Top Esports"
+  ],
+  "as_of": "2025-10-30T08:42:42Z",
+  "cutoff": "2025-10-30T08:42:42Z",
+  "source": "https://polymarket.com/event/lol-g2-tes-2025-10-30/lol-g2-tes-2025-10-30-game3",
+  "resolution_rule": "只看第三局的胜者，不计系列赛最终结果。",
+  "dimensions": {
+    "phase": "pre_game",
+    "subject": "team"
+  }
+}
