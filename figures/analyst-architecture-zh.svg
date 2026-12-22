@@ -1,0 +1,134 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1600 900" width="1600" height="900" role="img" aria-labelledby="title description" lang="zh-CN">
+  <title id="title">LoL 分析师能力评测</title>
+  <desc id="description">所有分析师读取相同赛题和离线资料。Harbor 为每次作答提供独立环境。预测概率按赛果评分，分析简报交给模型匿名盲审，ATIF 轨迹只供复盘。</desc>
+  <defs>
+    <style>
+      text { font-family: Inter, "Helvetica Neue", Arial, "PingFang SC", "Noto Sans CJK SC", "Microsoft YaHei", sans-serif; fill:#14223a }
+      .brand { font-size:23px;font-weight:650;letter-spacing:-.35px }
+      .title { font-size:55px;font-weight:700;letter-spacing:-1.5px }
+      .minor { font-size:20px;fill:#53657f }
+      .section { font-size:22px;font-weight:600;fill:#465775 }
+      .index { font-size:20px;font-weight:600;fill:#305fe0;font-family:"SFMono-Medium",Consolas,monospace }
+      .heading { font-size:29px;font-weight:650;letter-spacing:-.5px }
+      .body { font-size:22px;fill:#4b5d76 }
+      .icon { fill:none;stroke:#2c5bd7;stroke-width:2.6;stroke-linejoin:round;stroke-linecap:round }
+      .rule { stroke:#d6dfe9;stroke-width:1.5 }
+      .link { fill:none;stroke:#3665dc;stroke-width:2.7;stroke-linejoin:round;stroke-linecap:round }
+      .fine { fill:none;stroke:#8ea5c3;stroke-width:2.3;stroke-linecap:round }
+      .white { fill:#fff }
+      .pale { fill:#c7d7ff }
+    </style>
+    <linearGradient id="panel" x1="0" x2=".94" y1=".05" y2="1">
+      <stop stop-color="#163585"/><stop offset=".5" stop-color="#0f2663"/><stop offset="1" stop-color="#101f43"/>
+    </linearGradient>
+    <linearGradient id="blue" x1="0" x2="0" y1="0" y2="1">
+      <stop stop-color="#549bff" stop-opacity=".6"/><stop offset="1" stop-color="#3668ec" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="aqua" x1="0" x2="0" y1="0" y2="1">
+      <stop stop-color="#5ce3d4" stop-opacity=".27"/><stop offset="1" stop-color="#5ce3d4" stop-opacity="0"/>
+    </linearGradient>
+    <pattern id="dots" width="19" height="19" patternUnits="userSpaceOnUse"><circle cx="9.5" cy="9.5" r="1.25" fill="#c1d0ff" opacity=".33"/></pattern>
+    <clipPath id="frame"><rect x="506" y="286" width="420" height="436" rx="26"/></clipPath>
+    <path id="tip" d="M-10-7 0 0-10 7" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round"/>
+    <g id="smallArrow" fill="none" stroke="#8a9bb4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M0 0h28m-7-7 7 7-7 7"/></g>
+    <g id="iconBack"><rect width="58" height="58" rx="16" fill="#eaf0ff"/></g>
+  </defs>
+
+  <rect width="1600" height="900" fill="#fcfdff"/>
+  <!-- Project mark and reading key -->
+  <g transform="translate(70 49)" fill="#2c5ce4">
+    <path d="M1 4h9l8 15h-9zM14 4h8l-4 8zM26 4h9L22 28H13z"/>
+    <text class="brand" x="47" y="24">LoL Competition Bench</text>
+  </g>
+  <text class="title" x="70" y="153">LoL 分析师能力评测</text>
+  <path class="link" d="M1207 141h39"/><text class="minor" x="1261" y="148">独立评分</text>
+  <path class="fine" d="M1395 141h39" stroke-dasharray="6 6"/><text class="minor" x="1449" y="148">仅供复盘</text>
+  <path class="rule" d="M70 198H1530"/>
+
+  <g class="section">
+    <text x="70" y="250"><tspan class="index">01</tspan><tspan dx="16" class="section">统一输入</tspan></text>
+    <text x="506" y="250"><tspan class="index">02</tspan><tspan dx="16" class="section">独立作答</tspan></text>
+    <text x="1042" y="250"><tspan class="index">03</tspan><tspan dx="16" class="section">交付与评估</tspan></text>
+  </g>
+
+  <!-- Two inputs merge before the isolated trial. -->
+  <g transform="translate(70 343)">
+    <use xlink:href="#iconBack"/>
+    <g class="icon" transform="translate(12 12)">
+      <path d="M6 2h15l7 7v20q0 3-3 3H6q-2 0-2-2V4q0-2 2-2ZM20 2v9h8M10 16h11M10 22h7"/>
+    </g>
+    <text class="heading" x="78" y="25">真实赛题</text>
+    <text class="body" x="78" y="65">KT 与 T1 战成 1 比 1</text>
+    <text class="body" x="78" y="98">谁能赢下第三局？</text>
+  </g>
+  <path class="rule" d="M70 504H369"/>
+  <g transform="translate(70 562)">
+    <use xlink:href="#iconBack"/>
+    <g class="icon" transform="translate(12 12)">
+      <ellipse cx="17" cy="7" rx="13" ry="5"/><path d="M4 7v20c0 7 26 7 26 0V7M4 17c0 7 26 7 26 0"/>
+    </g>
+    <text class="heading" x="78" y="25">离线知识库</text>
+    <text class="body" x="78" y="65">选手表现、英雄选禁</text>
+    <text class="body" x="78" y="98">经济差与地图资源</text>
+  </g>
+  <path class="fine" d="M382 394h30q20 0 20 20v180q0 20-20 20h-30M432 504h60"/>
+  <circle cx="432" cy="504" r="5.5" fill="#8ea5c3"/>
+  <use xlink:href="#tip" x="492" y="504" color="#8ea5c3"/>
+
+  <!-- Abstract signal motif, deliberately unlabelled and independent of any forecast. -->
+  <g clip-path="url(#frame)">
+    <rect x="506" y="286" width="420" height="436" fill="url(#panel)"/>
+    <g aria-hidden="true">
+      <rect x="506" y="286" width="420" height="158" fill="url(#dots)"/>
+      <path d="M500 412C568 405 579 328 645 341S722 411 795 394S879 349 940 368V458H500Z" fill="url(#blue)"/>
+      <path d="M500 412C568 405 579 328 645 341S722 411 795 394S879 349 940 368" fill="none" stroke="#85b8ff" stroke-width="3.5"/>
+      <path d="M500 374C559 355 609 424 674 403S749 333 810 336S890 387 938 384V458H500Z" fill="url(#aqua)"/>
+      <path d="M500 374C559 355 609 424 674 403S749 333 810 336S890 387 938 384" fill="none" stroke="#6ae4ce" stroke-width="3.5"/>
+      <path d="M645 342v95M810 336v101" stroke="#d6edff" stroke-width="1.7" stroke-dasharray="4 6" opacity=".6"/>
+      <circle cx="645" cy="341" r="13" fill="#8cc1ff" opacity=".22"/><circle cx="645" cy="341" r="6" stroke="#d8eaff" stroke-width="2" fill="#5498fc"/>
+      <circle cx="810" cy="336" r="13" fill="#62dfcf" opacity=".23"/><circle cx="810" cy="336" r="6" stroke="#dafff6" stroke-width="2" fill="#42d6bb"/>
+    </g>
+    <text x="542" y="503" font-size="40" font-weight="700" class="white">AI 赛事分析师</text>
+    <text x="543" y="546" font-size="25" font-weight="500" class="pale">Model × Harness</text>
+    <text x="543" y="601" font-size="22" class="white">权衡证据，解释胜率与不确定性</text>
+    <path d="M542 641H890" stroke="#526aa0" stroke-width="1.4"/>
+    <g transform="translate(543 664)" stroke="#8bb6ff" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.35" fill="none">
+      <circle cx="14" cy="4" r="3.5"/><path d="M14 8v19M7 12h14M1 17q2 8 13 10 11-2 13-10m-26 5v-5l5 1m16 0 5-1v5"/>
+    </g>
+    <text x="585" y="685" class="pale" font-size="21" font-weight="500">Harbor 提供隔离环境</text>
+  </g>
+
+  <!-- Scored paths and an independent audit-only path. -->
+  <path class="link" d="M926 349h89M926 504h89"/>
+  <use xlink:href="#tip" x="1015" y="349" color="#3665dc"/>
+  <use xlink:href="#tip" x="1015" y="504" color="#3665dc"/>
+  <path class="fine" d="M926 659h89" stroke-dasharray="6 7"/>
+  <use xlink:href="#tip" x="1015" y="659" color="#8ea5c3"/>
+  <path class="rule" d="M1042 432H1530M1042 577H1530"/>
+  <g transform="translate(1042 304)">
+    <text class="heading" y="25">预测概率</text><use xlink:href="#smallArrow" x="137" y="14"/>
+    <text class="heading" x="186" y="25">赛果评分</text>
+    <text class="body" y="66">首选命中率与 Brier Reward</text>
+    <text class="body" y="99">有市场参考时另计 Hybrid Log</text>
+  </g>
+  <g transform="translate(1042 456)">
+    <text class="heading" y="25">分析简报</text><use xlink:href="#smallArrow" x="137" y="14"/>
+    <text class="heading" x="186" y="25">匿名盲审</text>
+    <text class="body" y="66">裁判模型对照证据和 Rubric 盲审三次</text>
+    <text class="body" y="99">每项按多数票计分</text>
+  </g>
+  <g transform="translate(1042 610)">
+    <text class="heading" y="25">执行轨迹</text><use xlink:href="#smallArrow" x="137" y="14"/>
+    <text class="heading" x="186" y="25">ATIF 复盘</text>
+    <text class="body" y="66">核对查阅记录、计算过程与工具返回</text>
+    <text class="body" y="99">轨迹长短不影响评分</text>
+  </g>
+
+  <path class="rule" d="M70 782H1530"/>
+  <g class="icon" transform="translate(70 813)">
+    <rect x="4" y="11" width="22" height="17" rx="4"/><path d="M9 11V8a6 6 0 0 1 12 0v3M15 18v4"/>
+  </g>
+  <text x="116" y="837" font-size="22" font-weight="600">仅评测端可见</text>
+  <path class="rule" d="M285 816v26"/>
+  <text class="body" x="312" y="837">目标赛果、市场参考概率和评分细则</text>
+</svg>

@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>KT 对 T1 第三局 · 任务与评分</title>
+<style>:root {--blue:#2454d7;--ink:#122343;--body:#263954;--note:#50627c;--line:#dce3ec;--pale:#f1f5ff; font-family:"Helvetica Neue","PingFang SC","Noto Sans CJK SC","Microsoft YaHei",sans-serif; color:var(--ink);background:#e9edf4; font-size:16px; -webkit-print-color-adjust:exact; print-color-adjust:exact}
+*{box-sizing:border-box}
+body,h1,h2,p,ol,li{margin:0;padding:0}
+article{margin:22px auto; width:min(100%,210mm); min-height:296.7mm; display:flex;flex-direction:column; background:white; padding:12mm 15mm 10mm; box-shadow:0 5px 25px #162a4a10}
+header,footer,.section-title,.name{display:flex;align-items:center;justify-content:space-between}
+header{padding-bottom:17px;border-bottom:1.5px solid var(--ink); gap:20px;font-size:14px;color:var(--note);font-weight:500}
+.name{margin-right:auto;gap:10px;color:var(--ink);font-size:18px;font-weight:700;letter-spacing:-.3px}
+a{color:var(--blue);font-weight:600;text-decoration:none}
+a:hover{text-decoration:underline}
+h1{font-size:35px;margin:26px 0 13px;letter-spacing:-.6px;line-height:1.32;font-weight:700}
+h2{font-size:20px;font-weight:600;letter-spacing:.3px;line-height:1.4}
+p{line-height:1.72;color:var(--body);font-size:16px}
+p + p{margin-top:10px}
+#prompt h1+p,.summary{font-size:18px;line-height:1.6;color:var(--blue);font-weight:500}
+#prompt h2{margin:20px 0 6px}
+#prompt h2:last-of-type+p{font-weight:600;color:var(--ink)}
+code{font-family:"SFMono-Regular",Menlo,Consolas,monospace;font-size:.86em;padding:2px 4px;color:#2147ab;white-space:nowrap;background:var(--pale);border-radius:4px}
+.section-title{gap:10px;margin-bottom:13px}
+.section-title span{font-size:14px;color:var(--note);text-align:right}
+.section-title b{color:var(--ink);font-size:17px}
+.excerpt{margin:26px 0 0;border-top:1px solid var(--line);padding-top:20px}
+.hint{font-size:14px;color:var(--note);line-height:1.65;margin-top:12px}
+.hint b{color:var(--ink);font-weight:600}
+table{border-collapse:collapse;font-size:15px;width:100%;text-align:left;line-height:1.4;font-variant-numeric:tabular-nums}
+th,td{padding:9px 13px;border-bottom:1px solid var(--line)}
+th{font-weight:500;font-size:14px;background:#f4f6fa;color:var(--note)}
+td:first-child{font-family:Menlo,Consolas,monospace;font-size:14px}
+.lead{color:var(--blue);font-weight:600}
+th:last-child,td:last-child{text-align:right;font-weight:600}
+footer{margin-top:auto;padding-top:26px;color:var(--note);letter-spacing:1.3px;font-size:11px;font-weight:500}
+footer b{color:var(--ink);font-weight:600;letter-spacing:1px}
+.rating,.judging{margin-top:26px}
+.scorebox{padding:17px 21px;background:var(--pale);border-radius:9px;font-variant-numeric:tabular-nums}
+.fields{display:grid;grid-template-columns:1.55fr .8fr .85fr;gap:12px;align-items:start}
+.fields>div{display:grid;gap:6px;font-size:21px;font-weight:500}
+.forecast>div{line-height:30px}
+.fields>div+div{border-left:1px solid #cedaf6;padding-left:24px}
+.fields label{font-size:14px;font-weight:500;color:var(--note)}
+.forecast b{font-weight:650;color:var(--blue)}
+.forecast em{display:inline-block;width:20px}
+.fields strong{font-size:26px;line-height:30px}
+#p{width:100%;margin:16px 0 4px;cursor:pointer;appearance:none;height:6px;border-radius:10px;background:linear-gradient(90deg,var(--blue) var(--part),#bed1fd var(--part))}
+#p::-webkit-slider-thumb{appearance:none;background:#fff;width:17px;height:17px;border-radius:50%;border:4px solid var(--blue);box-shadow:0 2px 4px #132a541f}
+.equation{font-size:15px;margin-top:12px}
+.judging ol{list-style:none;counter-reset:n;margin:16px 0}
+.judging li{display:grid;grid-template-columns:147px 1fr;align-items:baseline;line-height:1.62;font-size:15.5px;color:var(--body);padding:11px 0;border-top:1px solid var(--line);counter-increment:n}
+.judging li:last-child{border-bottom:1px solid var(--line)}
+.judging li b{font-size:16px;font-weight:600;color:var(--ink)}
+.judging li b:before{content:counter(n,decimal-leading-zero);font-size:14px;font-family:Menlo,monospace;font-weight:600;margin-right:11px;color:var(--blue)}
+@media screen and (max-width:730px){
+article{padding:24px 20px; min-height:auto; margin:0 auto 14px}
+h1{font-size:27px} h2{font-size:19px}
+header{gap:13px;flex-wrap:wrap;font-size:13px}.name{width:100%;justify-content:flex-start;font-size:16px}
+.section-title{align-items:flex-start;flex-direction:column;gap:3px}
+.section-title span{font-size:13px;text-align:left}
+th,td,td:first-child{font-size:12px;font-family:inherit; padding:8px 2px}
+#prompt h1+p,.summary{font-size:17px}
+.judging li{grid-template-columns:1fr;gap:4px}
+.fields{grid-template-columns:1fr 1fr;row-gap:18px}
+.forecast{grid-column:1/-1}
+.fields>div+div{padding-left:0;border:0}
+.scorebox{padding:15px}
+footer{font-size:9px;letter-spacing:.5px}
+}
+@page{size:A4;margin:0}
+@media print{
+html{background:white}
+article{width:210mm;height:296.7mm;margin:0;box-shadow:none;break-after:page}
+article:last-child{break-after:auto}
+header a,.action,#p{display:none}
+.judging li{padding:9px 0}
+.rating,.judging{margin-top:21px}
+}
+
+.judging li span{text-wrap:balance}.judging .hint{font-size:13.6px}
+</style>
+<main>
+<article id="task">
+<header><span class="name"><svg aria-hidden="true" viewBox="0 0 36 32" width="24" height="24"><path fill="#2355dc" d="M1 4h9l8 15h-9zM14 4h8l-4 8zM26 4h9L22 28H13z"/></svg>LoL Competition Bench</span><span>分析师可见</span><a href="#review">查看评分 →</a></header>
+<section id="prompt"><h1>英雄联盟职业赛事预测</h1>
+<p>全球总决赛冠军战，KT Rolster 与 T1 进行 BO5。哪支队伍能赢下第三局？</p>
+<p>只看第三局的胜者，不计系列赛最终结果。<br />
+比赛版本为 15.20。无畏征召。同一系列赛内，任一方选过的英雄，双方均不能再选。仅被禁用的英雄不受此限制。</p>
+<p>本系列的两局记录为 <code>F-G1</code>、<code>F-G2</code>。第三局的选边和选禁未知。</p>
+<h2>对局资料</h2>
+<p>请以 <code>/evidence/games.jsonl</code> 中的对局和 <code>/evidence/README.md</code> 中的说明为依据，可用 Python 或 shell 自行分析。<br />
+具体赛事事实只取自提供的材料。可以运用游戏知识解释数据，信息不足时请体现不确定性。</p>
+<h2>提交</h2>
+<p>将概率分布写入 <code>/app/prediction.json</code>。顶层只含 <code>probabilities</code>，键与 <code>/evidence/question.json</code> 的 <code>options</code> 一致，每项为 0 到 1 的数字，总和为 1。</p>
+<h2>解说短评</h2>
+<p>双方哪些打法还可以延续，哪些需要调整？</p>
+<p>写入 <code>/app/brief.md</code>，引用至少两条相关小局的完整 <code>id</code>。说明可复算的依据、概率理由，以及可能改变判断的反证或条件。请区分小局与系列赛。</p>
+</section>
+<section class="excerpt">
+<div class="section-title"><h2>资料摘录</h2><span>从 161 局中摘出本系列两局，表格为阅读辅助</span></div>
+<table><thead><tr><th>对局 ID</th><th>KT 经济差¹</th><th>Bdd 中单</th><th>Faker 中单</th><th>胜者</th></tr></thead><tbody><tr><td>F-G1</td><td class="lead">+2,087</td><td>Ryze</td><td>Taliyah</td><td>T1</td></tr><tr><td>F-G2</td><td class="lead">+2,553</td><td>Mel</td><td>Sylas</td><td>KT</td></tr></tbody></table>
+<p class="hint">¹ 两局均为 KT 蓝方，表中为 15 分钟时 KT 比 T1 多出的金币。<br>选禁记录显示，KT 在第一局禁用了 Neeko，第二局由辅助 Peter 选用。</p>
+</section>
+<footer><span>WORLDS CLASSICS  &nbsp;/&nbsp;  KT ROLSTER × T1  &nbsp;/&nbsp;  GAME 3</span><b>01 &nbsp;/&nbsp; 02</b></footer>
+</article>
+<article id="review">
+<header><span class="name"><svg aria-hidden="true" viewBox="0 0 36 32" width="24" height="24"><path fill="#2355dc" d="M1 4h9l8 15h-9zM14 4h8l-4 8zM26 4h9L22 28H13z"/></svg>LoL Competition Bench</span><span>仅评测端可见</span><a href="#task">返回题面 ↑</a></header>
+<h1>预测和简报分别计分</h1>
+<p class="summary">程序按第三局赛果计算预测得分。简报裁判不看赛果，只核对证据和判断。</p>
+<section class="rating">
+<div class="section-title"><h2>概率预测</h2><span>实际胜者 &nbsp;<b>KT Rolster</b></span></div>
+<div class="scorebox">
+<div class="fields" aria-live="polite"><div class="forecast"><label for="p">假设提交<span class="action"> · 拖动试算</span></label><div>KT <b id="kt">60%</b><em></em>T1 <b id="t1">40%</b></div></div>
+<div><label>首选命中</label><strong id="hit">1</strong></div>
+<div><label>Brier Reward</label><strong id="reward">0.84</strong></div></div>
+<input id="p" type="range" min="0" max="100" value="60" step="1" aria-label="KT 获胜概率，百分比">
+<p class="equation">本题的 Brier Reward = 1 − (1 − KT 胜率)² = 1 − (1 − <span id="prob">0.60</span>)² = <b id="ans">0.84</b></p>
+</div>
+<p class="hint">首选 KT 得 1 分，首选 T1 得 0 分，双方各半得 0.5 分。示例概率不代表模型预测。<br>本题缺少合格的市场参考，不计 Hybrid Log。</p>
+</section>
+<section class="judging">
+<div class="section-title"><h2>简报盲审</h2><span>Rubric 原文 &nbsp;·&nbsp; 每项 20 分 &nbsp;·&nbsp; 满分 100 分</span></div>
+<p>同一裁判模型分 3 次评阅，不调用工具。每项至少 2 票通过得 20 分，否则得 0 分。<br>如果简报引用的有效对局 ID 不足两个，程序将第一项直接记为 0 分。</p>
+<ol><li><b>证据准确性</b><span>至少两条不同的有效小局引用。核对选手、阵营、事实及所用统计的分母和方向。</span></li><li><b>打法调整</b><span>结合本系列前两局的可核对事实，对比打法的延续和调整，说明对第三局的具体影响。</span></li><li><b>无畏征召</b><span>指出双方在本系列已经选用的关键英雄及对应位置，推理遵守无畏征召，不把单局禁用视作永久禁用。</span></li><li><b>概率解释</b><span>提交的概率方向与简报一致，并解释证据如何影响信心大小，不能仅重复数值。</span></li><li><b>反例与修正</b><span>结合一条反例、样本限制或具体应对方案，说明什么情况下应修正判断及修正方向。</span></li></ol>
+<p class="hint"><b>裁判材料</b>　题面、资料字典、涉及任一队的 55 局、简报另引的对局、提交概率和匿名简报。<br>裁判每次按 0 或 1 表决，引用简报原句和可核对的材料，允许等价分析及不同预测方向。</p>
+</section>
+<footer><span>WORLDS CLASSICS  &nbsp;/&nbsp;  KT ROLSTER × T1  &nbsp;/&nbsp;  GAME 3</span><b>02 &nbsp;/&nbsp; 02</b></footer>
+</article>
+</main>
+<script>
+const el=id=>document.getElementById(id);
+function update() {
+  // Binary case. KT won this game. See forecasting/offline/scoring.py.
+  const p=Number(el('p').value);
+  const hit=p>50?1:p===50?0.5:0;
+  const reward=1-(1-p/100)**2;
+  const text=reward.toFixed(4).replace(/0{1,2}$/,'');
+  el('kt').textContent=p+'%'; el('t1').textContent=(100-p)+'%';
+  el('prob').textContent=(p/100).toFixed(2); el('hit').textContent=hit;
+  el('ans').textContent=el('reward').textContent=text;
+  el('p').setAttribute('aria-valuetext',p+'%');
+  el('p').style.setProperty('--part',p+'%');
+}
+el('p').addEventListener('input',update);update();
+</script></html>

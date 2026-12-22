@@ -4,11 +4,11 @@
 
 给不同 **模型 × Harness** 同一场比赛的资料，看谁能像职业分析师一样读懂对局、估计胜率、解释判断。预测按真实赛果评分，简报单独匿名盲审，执行轨迹用于复盘。
 
-![LoL 分析师能力评测](figures/analyst-architecture-zh.png)
+[![LoL 分析师能力评测](figures/analyst-architecture-zh.png)](figures/analyst-architecture-zh.svg)
 
-[Harbor 代码流程图](docs/harbor-flow.html) · [经典对局数据卡](datasets/offline/worlds-classics/) · [五题快速验证](datasets/offline/worlds-2026/)
+[KT 对 T1 第三局 · 题面与评分试算](docs/kt-t1-game3.html) · [Harbor 代码流程图](docs/harbor-flow.html) · [经典对局数据卡](datasets/offline/worlds-classics/) · [五题快速验证](datasets/offline/worlds-2026/)
 
-**Worlds Classics** 覆盖 2024、2025 全球总决赛全部 14 场淘汰赛。24 道真实题包括系列赛胜负、第三局胜负和是否打满五局。题库有 340 局资料，按题隔离。比如 T1 对 KT 的第三局，分析师可以查前两局的选禁、选手表现和资源争夺，据此判断无畏征召下双方的调整空间。
+**Worlds Classics** 覆盖 2024、2025 全球总决赛全部 14 场淘汰赛。24 道真实题包括系列赛胜负、第三局胜负和是否打满五局。题库有 340 局资料，按题隔离。比如 T1 对 KT 的第三局，分析师可以查前两局的选禁、选手表现和资源争夺，据此判断无畏征召下双方的调整空间。[如何验证分析师用好了新增证据？](docs/tinkerbench.md)
 
 ## 跑一次
 
