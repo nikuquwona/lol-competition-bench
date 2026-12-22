@@ -2,9 +2,11 @@
 
 [简体中文](README.md) · **English**
 
-Compare **model × harness** as League of Legends analysts. Each entrant works from the same evidence. Score probabilities against results, blind-review the analysis separately, and replay observable actions via ATIF.
+Can an analyst pick the winner for the wrong reasons? Give each **model × harness** the same match evidence. Score probabilities against results, blind-review the analysis separately, and replay observable actions via ATIF.
 
-[Architecture diagram (Chinese)](figures/analyst-architecture-zh.svg) · [KT vs T1 Game 3 and scoring demo (Chinese)](docs/kt-t1-game3.html) · [Interactive Harbor walkthrough (Chinese)](docs/harbor-flow.html) · [Worlds Classics](datasets/offline/worlds-classics/) · [Five-task pilot](datasets/offline/worlds-2026/)
+Architecture in Chinese · [Four editable draw.io pages](figures/analyst-architecture.drawio) · [Overview](figures/analyst-architecture-zh.svg) · [Trial isolation](figures/analyst-trial-zh.svg) · [Grading](figures/analyst-scoring-zh.svg) · [Model inputs and ATIF](figures/analyst-trace-zh.svg)
+
+[KT vs T1 Game 3 and scoring demo (Chinese)](docs/kt-t1-game3.html) · [Interactive Harbor walkthrough (Chinese)](docs/harbor-flow.html) · [Worlds Classics](datasets/offline/worlds-classics/) · [Five-task pilot](datasets/offline/worlds-2026/)
 
 **Worlds Classics** covers all 14 knockout series at Worlds 2024 and 2025. Its 24 questions ask who wins the series, who wins Game 3, or whether the series goes to five games. Each task exposes a subset of 340 games. For example, analysts forecasting Game 3 of T1 vs KT can study both opening games and assess which champions remain available under Fearless Draft. [How to test whether additional evidence helps (Chinese)](docs/tinkerbench.md)
 
@@ -52,6 +54,8 @@ The pilot reports per-question means and coverage separately. The market referen
 
 Online searches previously surfaced updates written after the event. In the HLE–T1 and AL qualification cases, the model explicitly rejected exposed outcomes and chose the opposite answers. Both runs remained contaminated. The [earlier protocol and incident notes](https://github.com/nikuquwona/lol-competition-bench/blob/db3072bb51de1a037eaad991bca8dacaead64224/README.en.md) describe the legacy `./bench forecasting` workflow.
 
-Agents now receive the task and a frozen evidence pack. An isolated gateway handles inference. Market prices, outcomes and rubrics stay outside the agent workspace. The judge reads anonymous submissions and relevant evidence directly without an agent harness.
+Each question starts a fresh Harbor trial and session, even within a series. Analysts read the frozen evidence on demand. The [isolation test](tests/harbor_isolation_smoke.py) checks files and prompts across two concurrent trials using the real Codex CLI with a simulated model. Market prices, target outcomes and rubrics stay outside the agent workspace. A model reviews anonymous submissions and relevant evidence directly. The project has yet to integrate Harbor's [AgentJudge](https://docs.harborframework.com/rewardkit/judge-criteria).
+
+[ATIF](https://github.com/harbor-framework/harbor/blob/main/rfcs/0001-trajectory-format.md) captures the steps the adapter preserves. The dashboard omits the optional `reasoning_content` field. For the messages sent to the model, inspect the private `wire/<question-id>/model-context.jsonl` journal. It stores request and response bodies after gateway processing, subject to size limits.
 
 Offline tasks omit calendar dates but retain patches, game order and format. The gateway strips recognized harness date reminders. The organizer retains real timestamps for filtering and settlement. Historical reconstructions are diagnostic because models may recall the outcome.
