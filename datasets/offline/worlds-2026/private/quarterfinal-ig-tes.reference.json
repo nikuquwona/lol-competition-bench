@@ -1,0 +1,14 @@
+{
+  "question_id": "worlds-2026-quarterfinal-ig-tes",
+  "observed_at": "2026-11-01T23:55:00Z",
+  "bucket_seconds": 300,
+  "p": {
+    "Top Esports": 0.455,
+    "Invictus Gaming": 0.545
+  },
+  "sources": [
+    "https://data-api.polymarket.com/v2/prices-history?token_id=8651937656184037863181678997876113979622563648599232786975063955179305593570&as_of=1793577600",
+    "https://data-api.polymarket.com/v2/prices-history?token_id=3612553706930873685763906946902925244770589057680643539018638160112256857123&as_of=1793577600"
+  ],
+  "status": "retrospective_sample_only"
+}

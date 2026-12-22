@@ -6,6 +6,7 @@
 import sys
 
 COMMANDS = {
+    "offline": "Run frozen LoL questions through Harbor, review, regrade and report",
     "forecasting": "Run unified event question lifecycle",
     "simple": "Run a credential-free baseline against a released task",
     "serve": "Browse local rankings, trial trajectories and exports",
@@ -37,7 +38,12 @@ cmd = sys.argv[1]
 if cmd not in COMMANDS:
     sys.exit(f"Unknown command: {cmd}")
 try:
-    if cmd == "forecasting":
+    if cmd == "offline":
+        from forecasting.offline.cli import main
+
+        del sys.argv[1]
+        main()
+    elif cmd == "forecasting":
         from forecasting.cli import main
 
         del sys.argv[1]

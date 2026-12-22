@@ -1,0 +1,14 @@
+{
+  "question_id": "worlds-2026-quarterfinal-blg-dk",
+  "observed_at": "2026-11-01T23:55:00Z",
+  "bucket_seconds": 300,
+  "p": {
+    "Dplus KIA": 0.415,
+    "Bilibili Gaming": 0.585
+  },
+  "sources": [
+    "https://data-api.polymarket.com/v2/prices-history?token_id=26662004940244355078105354618465176478437252420337305733183818072632907690600&as_of=1793577600",
+    "https://data-api.polymarket.com/v2/prices-history?token_id=39035398462021009341183497888840863612080353570570075566006741698140127295641&as_of=1793577600"
+  ],
+  "status": "retrospective_sample_only"
+}

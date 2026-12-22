@@ -43,6 +43,13 @@ os.execv(sys.executable, [sys.executable, '/opt/gateway.py', *sys.argv[1:]])
 def prepare(q, root, harness, model, provider, mode):
     task = root / q["id"]
     compile_task(q, task)
+    configure_native(q, task, harness, model, provider, mode)
+    return task
+
+
+def configure_native(q, task, harness, model, provider, mode):
+    """Share the pinned adapter and isolated model relay across evidence protocols."""
+    offline = provider == "offline"
     env = task / "environment"
     agent, package, version, _, _ = AGENTS[harness]
     (env / "Dockerfile").write_text(
@@ -50,9 +57,9 @@ def prepare(q, root, harness, model, provider, mode):
         "RUN apt-get update && apt-get install -y --no-install-recommends python3 python3-venv socat curl git ripgrep tmux asciinema sudo && rm -rf /var/lib/apt/lists/*\n"
         f"RUN npm install -g {package}@{version}\n"
         + ("RUN npm install --prefix /tmp/harbor-pi-mcp-adapter --ignore-scripts pi-mcp-adapter@2.34.0\n" if harness == "pi" else "")
-        + "RUN python3 -m venv /opt/bench-mcp && /opt/bench-mcp/bin/pip install --no-cache-dir mcp==1.26.0\n"
-        "RUN useradd --create-home --shell /bin/bash agent && mkdir -p /app /opt/bench && chown agent:agent /app\n"
-        "COPY mcp_bridge.py /opt/bench/mcp_bridge.py\n"
+        + ("" if offline else "RUN python3 -m venv /opt/bench-mcp && /opt/bench-mcp/bin/pip install --no-cache-dir mcp==1.26.0\n"
+           "COPY mcp_bridge.py /opt/bench/mcp_bridge.py\n")
+        + "RUN useradd --create-home --shell /bin/bash agent && mkdir -p /app /opt/bench && chown agent:agent /app\n"
         "COPY relay.sh /opt/bench/relay.sh\n"
         "RUN chmod +x /opt/bench/relay.sh\n"
         "WORKDIR /app\n"
@@ -60,14 +67,17 @@ def prepare(q, root, harness, model, provider, mode):
         # Claude's launcher may inherit a stale libfaketime shared-memory handle.
         # Reset only that handle; the native binary, adapter and clock policy stay unchanged.
         + ("RUN mv /usr/local/bin/claude /usr/local/bin/claude-native && printf '%s\\n' '#!/bin/sh' 'unset FAKETIME_SHARED' 'exec /usr/local/bin/claude-native \"$@\"' > /usr/local/bin/claude && chmod +x /usr/local/bin/claude\n" if harness == "claude" else "")
-        + "COPY snapshot.json /app/snapshot.json\n"
-        'ENTRYPOINT ["/opt/bench/relay.sh"]\n'
+        + ("COPY data/ /evidence/\nRUN chmod -R a-w /evidence\n" if offline else "COPY snapshot.json /app/snapshot.json\n")
+        + 'ENTRYPOINT ["/opt/bench/relay.sh"]\n'
     )
-    shutil.copyfile(ROOT / "forecasting/mcp_bridge.py", env / "mcp_bridge.py")
+    if not offline:
+        shutil.copyfile(ROOT / "forecasting/mcp_bridge.py", env / "mcp_bridge.py")
     (env / "relay.sh").write_text(ENTRYPOINT)
     gateway = env / "gateway"
     gateway.mkdir()
     for name in ("gateway.py", "fixture.py", "wire.py", "search.py", "clock_policy.py"):
+        if offline and name in {"search.py", "fixture.py"}:
+            continue
         shutil.copyfile(ROOT / "evaluation/cli" / name, gateway / name)
     (gateway / "boot.py").write_text(GATEWAY_BOOT)
     (gateway / "Dockerfile").write_text("FROM python:3.12-slim\nCOPY . /opt/\nENTRYPOINT [\"python\",\"-u\",\"/opt/boot.py\"]\n")
@@ -88,6 +98,8 @@ def prepare(q, root, harness, model, provider, mode):
         },
         "volumes": {"relay": {}},
     }
+    if offline:
+        service["services"]["gateway"]["volumes"][-1] = "${BENCH_WIRE_DIR}/" + q["id"] + ":/private-wire"
     if mode == "fixture":
         import shlex
         answer = json.dumps({"probabilities": {option: 1 / len(q["options"]) for option in q["options"]}})
@@ -96,11 +108,21 @@ def prepare(q, root, harness, model, provider, mode):
             "BENCH_FIXTURE_COMMAND": "printf %s " + shlex.quote(answer) + " > /app/prediction.json"
         }
     (env / "docker-compose.yaml").write_text(json.dumps(service, ensure_ascii=False, indent=2))
-    return task
+
+
+def adapter_args(harness, model):
+    agent, _, version, namespace, dummy_key = AGENTS[harness]
+    base = "http://127.0.0.1:8787" + ("" if harness == "claude" else "/v1")
+    args = ["-a", PREINSTALLED_ADAPTERS.get(harness, agent), "-m", f"{namespace}/{model}",
+            "--ak", f"version={version}", "--ak", f"base_url={base}",
+            "--ak", "disable_web_search=true", "--ae", f"{dummy_key}=bench-isolated"]
+    if harness == "pi":
+        args += ["--ak", "model_api=openai-completions"]
+    return args
 
 
 def native_run(q, jobs, harness, model, provider, mode):
-    agent, _, version, model_namespace, dummy_key = AGENTS[harness]
+    agent, _, version, _, dummy_key = AGENTS[harness]
     wire = jobs / "gateway"
     wire.mkdir(mode=0o700)
     with tempfile.TemporaryDirectory(prefix="lolbench-native-") as tmp:
@@ -118,16 +140,10 @@ def native_run(q, jobs, harness, model, provider, mode):
         env.update(BENCH_SECRETS_DIR=str(secrets), BENCH_WIRE_DIR=str(wire), PYTHONPATH=str(ROOT))
         # A placeholder satisfies CLI auth setup without supplying any real key.
         env[dummy_key] = "bench-isolated"
-        base = "http://127.0.0.1:8787" + ("" if harness == "claude" else "/v1")
         command = [
-            "harbor", "run", "-p", str(task), "-a", PREINSTALLED_ADAPTERS.get(harness, agent),
-            "-m", f"{model_namespace}/{model}", "--ak", f"version={version}",
-            "--ak", f"base_url={base}", "--ak", "disable_web_search=true",
-            "--ae", f"{dummy_key}=bench-isolated", "--disable-verification",
-            "--agent-timeout-multiplier", "2", "--jobs-dir", str(jobs),
+            "harbor", "run", "-p", str(task), *adapter_args(harness, model),
+            "--disable-verification", "--agent-timeout-multiplier", "2", "--jobs-dir", str(jobs),
         ]
-        if harness == "pi":
-            command += ["--ak", "model_api=openai-completions"]
         subprocess.run(command, env=env, cwd=ROOT, check=True)
     trajectories = list(jobs.rglob("trajectory.json"))
     predictions = list(jobs.rglob("artifacts/app/prediction.json"))

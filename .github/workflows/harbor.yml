@@ -14,6 +14,18 @@ jobs:
       - run: python -m unittest discover -s tests
       - run: ./bench simple --out .work/simple
       - run: pip install harbor==0.25.0
+      - name: Seal and regrade the offline five-task pilot
+        run: |
+          ./bench offline run --store .work/offline-smoke
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          run, = json.loads(Path(".work/offline-smoke/summary.json").read_text())
+          assert len(run["cases"]) == 5
+          assert run["metrics"]["brier_reward"] == {"n": 5, "mean": 0.7125}
+          assert run["metrics"]["hybrid_log"]["n"] == 4
+          assert run["metrics"]["rubric"]["n"] == 0
+          PY
       - run: python -m production.build --series worlds-2026-main-event-quarterfinals-4 --game 2
       - run: harbor run -a oracle -p tasks/worlds-2026-main-event-quarterfinals-4-g2-draft-lock
       - name: Check verifier reward

@@ -1,0 +1,32 @@
+{
+  "dataset": "worlds-2026-pickems",
+  "snapshot": "worlds-20261102",
+  "reconstructed": true,
+  "evidence_sha256": "d1f38c7d1a05923cb0f7105d9e442f70a53fbaf4d9176d2cd72bc0c4a58657f4",
+  "tasks": [
+    {
+      "slug": "quarterfinal-blg-dk",
+      "domain": "matchup",
+      "brief": "比较两队本届赛事开局与最终胜负的关系。瑞士轮表现足以支持把其中一队视为明显热门吗？"
+    },
+    {
+      "slug": "quarterfinal-gen-lyon",
+      "domain": "matchup",
+      "brief": "两队此前在本届赛事已经交手。对于这次 BO5，你会赋予那场交手多大权重？"
+    },
+    {
+      "slug": "quarterfinal-ig-tes",
+      "domain": "matchup",
+      "brief": "请比较两队在本届赛事的前期优势能否转化为胜局，并解释它如何影响系列赛判断。"
+    },
+    {
+      "slug": "quarterfinal-t1-kc",
+      "domain": "matchup",
+      "brief": "两队本届比赛的样本构成有何差异？请说明这会如何改变你对这场 BO5 的判断。"
+    },
+    {
+      "slug": "knockout-champion",
+      "domain": "tournament"
+    }
+  ]
+}

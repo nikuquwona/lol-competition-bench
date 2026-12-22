@@ -1,0 +1,14 @@
+{
+  "question_id": "worlds-2026-quarterfinal-t1-kc",
+  "observed_at": "2026-11-01T23:55:00Z",
+  "bucket_seconds": 300,
+  "p": {
+    "Karmine Corp": 0.175,
+    "T1": 0.825
+  },
+  "sources": [
+    "https://data-api.polymarket.com/v2/prices-history?token_id=26660158252778151728418762173367017636491922052161878826809972643916748786508&as_of=1793577600",
+    "https://data-api.polymarket.com/v2/prices-history?token_id=37613318835793015887725866016633322473535613851983058311943736863668980929626&as_of=1793577600"
+  ],
+  "status": "retrospective_sample_only"
+}

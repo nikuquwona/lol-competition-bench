@@ -1,0 +1,167 @@
+"""Offline protocol checks. No Docker daemon, credentials or model calls."""
+import json
+import math
+from pathlib import Path
+import shutil
+import tempfile
+import tomllib
+import unittest
+from unittest.mock import patch
+
+from forecasting.core import load, write_once
+from forecasting.offline import jobs, scoring, review
+from forecasting.offline.dataset import DEFAULT, POLICY, freeze, digest, check_evidence
+from forecasting.offline.report import collect, report
+
+
+class FiveTasks(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.tmp = Path(tmp.name)
+        self.root = self.tmp / "run"
+        self.source = self.tmp / "datasets/offline/demo"
+        shutil.copytree(DEFAULT, self.source)
+        self.bank = self.tmp / "datasets/forecasting/worlds-2026-pickems"
+        self.bank.mkdir(parents=True)
+        self.catalog = load(self.source / "catalog.json")
+        for task in self.catalog["tasks"]:
+            name = task["slug"] + ".question.json"
+            shutil.copyfile(DEFAULT.parents[1] / "forecasting" / self.bank.name / name, self.bank / name)
+
+    def prepare(self, agent="oracle"):
+        manifest = freeze(self.source, self.root, agent, "deepseek-flash" if agent != "oracle" else None)
+        write_once(self.root / "manifest.json", manifest)
+        return manifest
+
+    def test_native_tasks_have_no_search_or_labels(self):
+        # No outcome files exist while compiling for a future competition.
+        manifest = self.prepare("codex")
+        self.assertEqual(len(manifest["items"]), 5)
+        count = 0
+        for key in manifest["items"]:
+            task = self.root / "tasks" / key
+            cfg = tomllib.loads((task / "task.toml").read_text())
+            self.assertEqual(cfg["verifier"]["environment_mode"], "separate")
+            self.assertNotIn("mcp_servers", cfg["environment"])
+            count += int("/app/brief.md" in cfg["artifacts"])
+            env = task / "environment"
+            main = load(env / "docker-compose.yaml")["services"]["main"]
+            self.assertEqual(main["network_mode"], "none")
+            self.assertNotIn("BENCH_SECRETS_DIR", str(main))
+            self.assertFalse((env / "gateway/search.py").exists())
+            self.assertEqual({p.name for p in (env / "data").iterdir()}, {"README.md", "question.json", "games.jsonl"})
+            self.assertFalse(set(load(env / "data/question.json")) & {"answer", "reference", "source"})
+            self.assertFalse(any("polymarket.com" in p.read_text() for p in (env / "data").iterdir()))
+            self.assertIsNone(load(task / "tests/settlement.json")["outcome"])
+            self.assertIsNone(load(task / "tests/settlement.json")["reference"])
+        self.assertEqual(count, 4)
+
+    def test_positive_window_and_prior_evidence(self):
+        self.catalog["reconstructed"] = False
+        (self.source / "catalog.json").write_text(json.dumps(self.catalog))
+        with self.assertRaisesRegex(ValueError, "positive submission window"):
+            self.prepare()
+        for path in self.bank.glob("*.question.json"):
+            path.write_text(json.dumps(dict(load(path), cutoff="2026-11-03T00:00:00Z")))
+        self.prepare()
+        games = self.source / "evidence/games.jsonl"
+        row = json.loads(games.read_text().splitlines()[0])
+        for bad in [dict(row, odds=0.5), dict(row, replay_published="2026-11-04T01:00:00Z"),
+                    dict(row, players=[dict(row["players"][0], season_rating=9)])]:
+            games.write_text(json.dumps(bad))
+            with self.assertRaises(ValueError):
+                check_evidence(games, digest(games), jobs.stamp("2026-11-02T00:00:00Z"))
+
+    def fake_trials(self):
+        manifest = self.prepare()
+        for key in manifest["items"]:
+            folder = self.root / "jobs/forecast" / key
+            write_once(folder / "result.json", dict(task_name=key, finished_at="2026-11-03T01:00:00Z",
+                                                     started_at="2026-11-03T00:00:00Z"))
+            bundle = self.root / "frozen" / key
+            app = folder / "artifacts/app"
+            opts = load(bundle / "question.json")["options"]
+            write_once(app / "prediction.json", {"probabilities": dict.fromkeys(opts, 1 / len(opts))})
+            if (bundle / "rubric.json").exists():
+                (app / "brief.md").write_text("Diagnostic </script><script>bad()</script>")
+
+    def fake_regrade(self, args):
+        self.assertEqual(args[:2], ["job", "regrade"])
+        tag = args[args.index("--job-name") + 1]
+        for task in args[args.index("-p") + 1].iterdir():
+            target = self.root / "jobs" / tag / task.name
+            shutil.copytree(self.root / "jobs/forecast" / task.name / "artifacts", target / "artifacts")
+            scoring.verify(target / "artifacts/app", task / "environment/data", task / "tests", target / "verifier")
+            result = load(target / "verifier/reward.json")
+            write_once(target / "result.json", dict(task_name=task.name, finished_at="2026-12-02T01:00:00Z",
+                                                    verifier_result={"rewards": result}))
+
+    def test_pending_partial_then_full_regrade(self):
+        self.fake_trials()
+        jobs.seal(self.root)
+        receipt = digest(self.root / "receipts.json")
+        with patch.object(jobs, "harbor", side_effect=self.fake_regrade) as runner:
+            jobs.regrade(self.root, self.source, 2)
+            runner.assert_not_called()
+            self.assertEqual(collect(self.root)["metrics"]["accuracy"]["n"], 0)
+            for i, task in enumerate(self.catalog["tasks"]):
+                file = task["slug"] + ".outcome.json"
+                shutil.copyfile(DEFAULT.parents[1] / "forecasting" / self.bank.name / file, self.bank / file)
+                if i in (0, 4):
+                    jobs.regrade(self.root, self.source, 2)
+                    self.assertEqual(collect(self.root)["metrics"]["accuracy"]["n"], i+1)
+            jobs.regrade(self.root, self.source, 2)
+            self.assertEqual(runner.call_count, 2)
+            self.assertEqual(digest(self.root / "receipts.json"), receipt)
+            metrics = collect(self.root)["metrics"]
+            self.assertAlmostEqual(metrics["brier_reward"]["mean"], .7125)
+            self.assertEqual(metrics["hybrid_log"]["n"], 4)
+            self.assertAlmostEqual(metrics["hybrid_log"]["mean"], -math.log(2))
+            self.assertNotIn("</script><script>bad", report(self.root).read_text())
+            changed = load(self.bank / file)
+            changed["answer"] = "T1"
+            (self.bank / file).write_text(json.dumps(changed))
+            with self.assertRaisesRegex(ValueError, "replace"):
+                jobs.regrade(self.root, self.source, 2)
+
+    def test_no_substitution_and_blind_packet(self):
+        self.fake_trials()
+        jobs.seal(self.root)
+        key = "worlds-2026-quarterfinal-blg-dk"
+        bundle = self.root / "frozen" / key
+        app = self.root / "jobs/forecast" / key / "artifacts/app"
+        payload = json.dumps(review.packet(bundle, app))
+        for hidden in ["deepseek", "polymarket", "reference.json", "trajectory", "outcome.json", "observed_at"]:
+            self.assertNotIn(hidden, payload)
+        (app / "brief.md").write_text("changed")
+        with self.assertRaisesRegex(ValueError, "Changed submission"):
+            jobs.sealed(self.root)
+        (bundle / "reference.json").write_text("{}")
+        with self.assertRaisesRegex(ValueError, "Frozen inputs"):
+            jobs.sealed(self.root)
+
+    def test_reference_window_and_malformed_submissions(self):
+        ref = load(DEFAULT / "private/quarterfinal-blg-dk.reference.json")
+        q = load(self.bank / "quarterfinal-blg-dk.question.json")
+        for bad in [dict(ref, bucket_seconds=301), dict(ref, question_id="wrong"), dict(ref, p={})]:
+            with self.assertRaises(ValueError):
+                scoring.market(q, bad)
+        a, b = q["options"]
+        p = {"probabilities": {a: 0, b: 1}}
+        cfg = dict(outcome={"answer": a, "question_id": q["id"]}, reference=ref, **POLICY)
+        self.assertTrue(math.isfinite(scoring.grade(q, p, cfg)["hybrid_log"]))
+        self.assertNotIn("hybrid_log", scoring.grade(q, p, dict(cfg, reference=None)))
+        for bad in ['{"probabilities":{}, "probabilities":{}}', '{"answer":"a"}', 'null', '[0.2,0.8]']:
+            file = self.tmp / "bad.json"
+            file.write_text(bad)
+            with self.assertRaises(ValueError):
+                scoring.read_submission(file, q)
+
+    def test_review_majority_and_citations(self):
+        samples = [[{"pass_check": x} for x in row] for row in
+                   [[1,0,0,1,1], [1,1,0,1,1], [0,1,1,0,1]]]
+        self.assertEqual(review.aggregate(samples, ["a", "b"]), [20,20,0,20,20])
+        self.assertEqual(review.aggregate(samples, ["a"])[0], 0)
+        with self.assertRaises(ValueError):
+            review.aggregate(samples[:2], ["a", "b"])

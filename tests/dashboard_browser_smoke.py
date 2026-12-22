@@ -39,9 +39,33 @@ async def execute(url, path, screenshots=None):
         await command("Emulation.setDeviceMetricsOverride", {"width": 1440, "height": 1000, "deviceScaleFactor": 1, "mobile": False})
         await command("Page.navigate", {"url": path.as_uri()})
         for _ in range(100):
-            if await js("document.readyState === 'complete' && !!document.querySelector('.metric')"):
+            if await js("document.readyState === 'complete' && !!document.querySelector('.metric, #cases .case')"):
                 break
             await asyncio.sleep(.1)
+        if await js("!!document.querySelector('#cases .case')"):
+            assert await js("document.querySelectorAll('#cases .case').length === 5")
+            assert await js("document.querySelectorAll('#metrics .card').length === 4")
+            if screenshots:
+                import base64
+                data = await command("Page.captureScreenshot")
+                (screenshots / "offline.png").write_bytes(base64.b64decode(data["data"]))
+            for i in range(5):
+                await js(f"document.querySelectorAll('#cases .case')[{i}].click()")
+                assert await js("document.querySelectorAll('.case.active').length === 1")
+                for j in range(await js("document.querySelectorAll('#tabs button').length")):
+                    await js(f"document.querySelectorAll('#tabs button')[{j}].click()")
+                    assert await js("document.querySelector('#detail').textContent.length > 0")
+                    if await js("document.querySelector('#tabs .on').textContent.includes('ATIF')"):
+                        assert await js("document.querySelectorAll('details').length > 0")
+                        await js("document.querySelector('summary').click()")
+                await js("document.querySelector('#tabs button').click()")
+            if await js("document.querySelector('#agent').options.length > 1"):
+                await js("const picker=document.querySelector('#agent');picker.selectedIndex=1;picker.dispatchEvent(new Event('change'))")
+                assert await js("document.querySelectorAll('#detail .team').length === 8")
+            await command("Emulation.setDeviceMetricsOverride", {"width": 390, "height": 844, "deviceScaleFactor": 1, "mobile": True})
+            assert await js("document.documentElement.scrollWidth <= innerWidth + 1")
+            assert not errors, errors
+            return
         assert await js("document.querySelectorAll('.metric').length === 5")
         assert await js("document.querySelectorAll('#matrix .question-btn').length > 0")
         assert await js("document.querySelectorAll('#phase-chart .dataset').length > 0")

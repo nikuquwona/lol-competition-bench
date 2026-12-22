@@ -191,7 +191,7 @@ class Handler(BaseHTTPRequestHandler):
                 body.pop(
                     "client_metadata", None
                 )  # Codex tracing hints have no inference semantics.
-            validate(body, self.server.model, controlled_search=getattr(self.server, "search_session", None) is not None)
+            validate(body, self.server.model, controlled_search=bool(getattr(self.server, "clock_as_of", None) or getattr(self.server, "search_session", None)))
             clock_changes = {}
             if getattr(self.server, "clock_as_of", None):
                 if __package__:
@@ -337,9 +337,10 @@ if __name__ == "__main__":
     server.fixture = sys.argv[2] == "fixture"
     server.openrouter_free = sys.argv[2] == "openrouter-free"
     if len(sys.argv) > 3:
+        server.clock_as_of = sys.argv[4]
+    if len(sys.argv) > 3 and sys.argv[3] != "offline":
         from search import SearchSession, CREDENTIALS
         search_key = CREDENTIALS.get(sys.argv[3])
-        server.clock_as_of = sys.argv[4]
         server.search_session = SearchSession(sys.argv[3], sys.argv[4], os.environ.get(search_key) if search_key else None)
     server.remaining = MAX_CALLS
     server.lock = threading.Lock()

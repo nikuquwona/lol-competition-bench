@@ -1,0 +1,14 @@
+{
+  "question_id": "worlds-2026-quarterfinal-gen-lyon",
+  "observed_at": "2026-11-01T23:55:00Z",
+  "bucket_seconds": 300,
+  "p": {
+    "Gen.G Esports": 0.915,
+    "LYON": 0.085
+  },
+  "sources": [
+    "https://data-api.polymarket.com/v2/prices-history?token_id=76665005774758959967169410677673284618128560248686221012549239538039305755377&as_of=1793577600",
+    "https://data-api.polymarket.com/v2/prices-history?token_id=75058773186033692927186127012327151640678119162577578306147714577492693386106&as_of=1793577600"
+  ],
+  "status": "retrospective_sample_only"
+}
