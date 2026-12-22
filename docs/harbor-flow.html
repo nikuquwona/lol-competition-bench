@@ -198,12 +198,12 @@ const pages = {
        'BLG 对 DK 的这次 Trial','模型请求     12 次\nATIF 轨迹    15 步\n数值验证      0 次'],
       ['b','04','Seal','核对整批答卷，写入收据','jobs.seal()','校验题目、概率和文件哈希，记录 Harbor 的实际完成时间。',
        '封存后还可以修改预测吗？',
-       'Bench 要求整批 Trial 齐全且有效。原生 Agent 还要核对 ATIF 身份和网关记录。后续读取时用哈希检查改动，时间是否达标单列记录。存储目录需要交给可信的操作者。',
+       'Bench 默认要求整批 Trial 齐全且有效。使用 --record-failures 可记录失败并排除其分数。原生 Agent 还要核对 ATIF 身份和网关记录。后续读取时用哈希检查改动，时间是否达标单列记录。存储目录需要交给可信的操作者。',
        [['forecasting/offline/jobs.py','seal() → verify_inputs() → trials()'],['forecasting/offline/scoring.py','read_submission()'],['forecasting/offline/jobs.py','attest() · 后续由 sealed() 复核']],
        '主机端记录','manifest.json   任务与冻结材料哈希\nreceipts.json   交卷时间、文件哈希\n                轨迹哈希、模型请求数'],
       ['b','05a','可选 · 盲审','评价简报的依据','review() → vote()','裁判不经 Agent Harness，不调用工具',
        '盲审模型怎样接入？',
-       '指定 --judge 后，裁判只读题面、相关资料、匿名预测、简报和评分要求，收不到赛果和轨迹。DeepSeek 直连 API，复用 RewardKit 生成提示、解析响应。其他裁判经 RewardKit 调用。',
+       '指定 --judge 后，裁判只读题面、相关资料、匿名预测、简报和评分要求，收不到赛果和轨迹。DeepSeek 直连 API，复用 RewardKit 生成提示、解析响应。Judge.html 按票展示请求、判定、理由和用量。其他裁判经 RewardKit 调用。',
        [['forecasting/offline/cli.py','main() → review()'],['forecasting/offline/review.py','review_all() → packet()'],['forecasting/offline/review.py','vote() → deepseek() 或 arun_llm()'],['forecasting/offline/review.py','aggregate() · 每项三票取多数']],
        'BLG 对 DK 的简报评审','reviews/<题目 ID>/result.json\n5 项 × 20 分 = 100 分\n首项还需两条有效引用，分数未校准'],
       ['h','05b','有赛果 · 重评','用原答卷结算','harbor job regrade','新验证器计算命中率和概率得分',
@@ -215,7 +215,7 @@ const pages = {
        '看板怎样关联每一道题？',
        '按题目 ID，从收据找到对应 Trial。把预测、可选简报、盲审和最新结算结果拼在一起。只有问题集、冻结输入和评分策略一致，才能比较不同运行。ATIF 用于回放，轨迹长度不计分。',
        [['forecasting/offline/report.py','report() → collect()'],['forecasting/offline/jobs.py','sealed()'],['forecasting/offline/report.py','trace_view() → prose()']],
-       '运行目录下的三个入口','dashboard.html   评测总览\nATIF.html        执行轨迹\nsummary.json     结构化结果']
+       '运行目录下的四个入口','dashboard.html   评测总览\nATIF.html        执行轨迹\nJudge.html       裁判调用\nsummary.json     结构化结果']
     ]
   },
   trial:{

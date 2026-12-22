@@ -89,7 +89,11 @@ def build_task(task, bundle, *, harness="oracle", model=None, settlement=None):
     for name in ["games.jsonl", "README.md"]:
         shutil.copyfile(bundle / name, env / "data" / name)
     write_once(env / "data/question.json", public_question(q))
-    (env / "data/question.json").chmod(0o644)
+    # Docker copies host modes, including a restrictive launcher umask. The
+    # unprivileged analyst must be able to traverse and read the public pack.
+    (env / "data").chmod(0o755)
+    for path in (env / "data").iterdir():
+        path.chmod(0o644)
     # The verifier alone needs the stable ID and cutoff for settlement and reference checks.
     write_once(tests / "question.json", {k: q[k] for k in ("id", "as_of", "options")})
     if harness == "oracle":

@@ -18,11 +18,17 @@ AGENTS = {
     "claude": ("claude-code", "@anthropic-ai/claude-code", "2.1.319", "anthropic", "ANTHROPIC_API_KEY"),
     "pi": ("pi", "@earendil-works/pi-coding-agent", "0.85.1", "openai", "OPENAI_API_KEY"),
     "kimi": ("kimi-code", "@moonshot-ai/kimi-code", "2.5.2", "openai", "KIMI_MODEL_API_KEY"),
+    "mcode": ("mcode", "@minimax-ai/code", "0.9.2", "openai", "OPENAI_API_KEY"),
+    "dsh": ("dsh", "@deepseek-ai/dsh", "0.3.0-rc.4", "anthropic", "ANTHROPIC_API_KEY"),
 }
+
+ONLINE_AGENTS = {k: v for k, v in AGENTS.items() if k not in {"mcode", "dsh"}}
 
 PREINSTALLED_ADAPTERS = {
     "pi": "forecasting.preinstalled:PreinstalledPi",
     "kimi": "forecasting.preinstalled:PreinstalledKimi",
+    "mcode": "forecasting.preinstalled:PreinstalledMCode",
+    "dsh": "forecasting.preinstalled:DeepSeekHarness",
 }
 
 ENTRYPOINT = """#!/bin/sh
@@ -41,6 +47,8 @@ os.execv(sys.executable, [sys.executable, '/opt/gateway.py', *sys.argv[1:]])
 
 
 def prepare(q, root, harness, model, provider, mode):
+    if harness not in ONLINE_AGENTS:
+        raise ValueError("This adapter is only supported with offline evidence")
     task = root / q["id"]
     compile_task(q, task)
     configure_native(q, task, harness, model, provider, mode)
@@ -60,7 +68,8 @@ def configure_native(q, task, harness, model, provider, mode):
         + ("" if offline else "RUN python3 -m venv /opt/bench-mcp && /opt/bench-mcp/bin/pip install --no-cache-dir mcp==1.26.0\n"
            "COPY mcp_bridge.py /opt/bench/mcp_bridge.py\n")
         + "RUN useradd --create-home --shell /bin/bash agent && mkdir -p /app /opt/bench && chown agent:agent /app\n"
-        "COPY relay.sh /opt/bench/relay.sh\n"
+        + ("RUN mkdir -p /home/agent/.nvm && echo 'export PATH=/usr/local/bin:$PATH' > /home/agent/.nvm/nvm.sh\n" if harness == "mcode" else "")
+        + "COPY relay.sh /opt/bench/relay.sh\n"
         "RUN chmod +x /opt/bench/relay.sh\n"
         "WORKDIR /app\n"
         "RUN arch=$(dpkg --print-architecture) && curl -fsSL --retry 3 --max-time 30 https://deb.debian.org/debian/pool/main/f/faketime/libfaketime_0.9.10-2.1_${arch}.deb -o /tmp/libfaketime.deb && dpkg -i /tmp/libfaketime.deb && rm /tmp/libfaketime.deb && ln -s \"$(find /usr/lib -name libfaketime.so.1 -print -quit)\" /opt/bench/libfaketime.so.1\n"
@@ -114,7 +123,7 @@ def configure_native(q, task, harness, model, provider, mode):
 
 def adapter_args(harness, model):
     agent, _, version, namespace, dummy_key = AGENTS[harness]
-    base = "http://127.0.0.1:8787" + ("" if harness == "claude" else "/v1")
+    base = "http://127.0.0.1:8787" + ("" if harness in ("claude", "dsh") else "/v1")
     args = ["-a", PREINSTALLED_ADAPTERS.get(harness, agent), "-m", f"{namespace}/{model}",
             "--ak", f"version={version}", "--ak", f"base_url={base}",
             "--ak", "disable_web_search=true", "--ae", f"{dummy_key}=bench-isolated"]

@@ -6,6 +6,8 @@ Can an analyst pick the winner for the wrong reasons? Give each **model × harne
 
 Architecture in Chinese · [Four editable draw.io pages](figures/analyst-architecture.drawio) · [Overview](figures/analyst-architecture-zh.svg) · [Trial isolation](figures/analyst-trial-zh.svg) · [Grading](figures/analyst-scoring-zh.svg) · [Model inputs and ATIF](figures/analyst-trace-zh.svg)
 
+**Code walkthrough (Chinese)**　[Job scheduling](figures/harbor-job-zh.svg) → [Container and model calls](figures/harbor-trial-zh.svg) → [Review and settlement](figures/harbor-eval-zh.svg) · [Edit all three pages in draw.io](figures/harbor-sequence.drawio)
+
 [KT vs T1 Game 3 and scoring demo (Chinese)](docs/kt-t1-game3.html) · [Interactive Harbor walkthrough (Chinese)](docs/harbor-flow.html) · [Worlds Classics](datasets/offline/worlds-classics/) · [Five-task pilot](datasets/offline/worlds-2026/)
 
 **Worlds Classics** covers all 14 knockout series at Worlds 2024 and 2025. Its 24 questions ask who wins the series, who wins Game 3, or whether the series goes to five games. Each task exposes a subset of 340 games. For example, analysts forecasting Game 3 of T1 vs KT can study both opening games and assess which champions remain available under Fearless Draft. [How to test whether additional evidence helps (Chinese)](docs/tinkerbench.md)
@@ -25,7 +27,15 @@ uv pip install --python .venv/bin/python harbor==0.25.0 harbor-rewardkit==0.2.4
   --judge deepseek/deepseek-v4-pro --compare .work/uniform
 ```
 
-When running Worlds Classics in stages, pass the same `--source` to `forecast` and `settle`. Open `.work/flash/dashboard.html` for comparisons, forecasts and blind review. Open `ATIF.html` directly to search recorded calls, inspect outputs and filter failures. Both pages work offline. Toggle between Markdown and source text for instructions, briefs, judge comments and agent messages. The structured export `summary.json` preserves original text. Inspect local reports before sharing model output. Keep raw inference logs private.
+Offline runs support `codex`, `claude`, `pi`, `kimi`, `mcode` (MiniMax Code) and `dsh`. Use a separate `--store` per run. When running Worlds Classics in stages, pass the same `--source` to `forecast` and `settle`.
+
+- `dashboard.html` shows completion rates and individual forecasts. Use `--compare` with matching runs to compare each metric on questions completed by every entrant.
+- `ATIF.html` replays analyst actions and tool outputs. MiniMax Code and dsh use labeled conversions from native events.
+- `Judge.html` shows the three independent DeepSeek calls per brief, including inputs, decisions, reasons and usage. Older reviews show only what was recorded.
+
+All three pages work offline. Inspect embedded evidence, judge prompts and model output before sharing. Raw gateway logs stay separate and private.
+
+Sealing requires valid submissions for every question by default. After all trials finish, `./bench offline seal --record-failures --store <original-directory>` keeps failures visible and excludes them from scoring.
 
 ## Delayed outcomes
 

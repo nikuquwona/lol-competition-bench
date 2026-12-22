@@ -1,6 +1,7 @@
 """Self-contained report. The model gateway journal and hidden reference prices stay private."""
 from collections import defaultdict
 from datetime import datetime
+import hashlib
 import json
 import re
 from pathlib import Path
@@ -62,7 +63,28 @@ def trace_view(trial):
         if outputs:
             row["observations"] = [s for chunks in outputs.values() for s in chunks]
         steps.append(row)
-    return dict(session=trace.get("session_id"), schema=trace["schema_version"], steps=steps)
+    return dict(session=trace.get("session_id"), schema=trace["schema_version"], steps=steps,
+                origin=(trace.get("extra") or {}).get("origin"))
+
+
+def judge_trace(directory, review):
+    """Verify saved request/response associations. Never reconstruct missing calls."""
+    request_path = directory / "request.json"
+    if not request_path.exists():
+        return None
+    request = load(request_path)
+    fingerprint = hashlib.sha256(json.dumps(request, ensure_ascii=False).encode()).hexdigest()
+    calls = []
+    for i, row in enumerate(review["samples"]):
+        sample = load(directory / f"sample-{i}.json")
+        if not isinstance(sample, dict):
+            calls.append(None)
+            continue
+        call = sample["call"]
+        if call["request_sha256"] != fingerprint or sample["votes"] != row:
+            raise ValueError("Judge trace does not match its review")
+        calls.append(call)
+    return dict(request=request, calls=calls)
 
 
 def collect(root):
@@ -81,12 +103,14 @@ def collect(root):
         app = trial / "artifacts/app"
         review = root / "reviews" / key / "result.json"
         result = scores.get("items", {}).get(key) or {}
+        failure = receipt.get("failure")
         cases.append(dict(id=key, event=q["event"], domain=meta["domain"], as_of=q["as_of"],
                           cutoff=q["cutoff"], submitted=receipt["submitted_at"],
                           before_cutoff=receipt["before_cutoff"], needs_brief=meta["needs_brief"],
                           instruction=(bundle / "instruction.md").read_text(),
-                          probabilities=read_submission(app / "prediction.json", q)["probabilities"],
-                          brief=(app / "brief.md").read_text() if meta["needs_brief"] else None,
+                          failure=failure, call_limit=receipt.get("call_limit"), options=q["options"],
+                          probabilities=None if failure else read_submission(app / "prediction.json", q)["probabilities"],
+                          brief=(app / "brief.md").read_text() if meta["needs_brief"] and not failure else None,
                           review=load(review) if review.is_file() else None,
                           winner=(result.get("outcome") or {}).get("answer"),
                           rewards=result.get("rewards", {}), trace=trace_view(trial),
@@ -97,7 +121,7 @@ def collect(root):
         valid = [x for x in values if x is not None]
         metrics[field] = dict(mean=fmean(valid) if valid else None, n=len(valid))
     return dict(dataset=manifest["dataset"], snapshot=manifest["snapshot"], harness=manifest["harness"],
-                model=manifest["model"], version=next(iter(receipts.values())).get("version"),
+                model=manifest["model"], version=next((r["version"] for r in receipts.values() if "version" in r), None),
                 reconstructed=manifest["reconstructed"], policy=manifest["policy"],
                 metrics=metrics, cases=cases, graded_job=scores.get("job"))
 
@@ -121,6 +145,8 @@ def report(root, compare=()):
         notes_path = directory / "trace_notes.json"
         notes = load(notes_path) if notes_path.exists() else {}
         for case in run["cases"]:
+            if case["review"]:
+                case["judge_trace"] = judge_trace(directory / "reviews" / case["id"], case["review"])
             trace = case["trace"]
             if trace and trace["session"] in notes:
                 note = notes[trace["session"]]
@@ -139,6 +165,7 @@ def report(root, compare=()):
     output = root / "dashboard.html"
     output.write_text(page)
     (root / "ATIF.html").write_text(page.replace('data-start="overview"', 'data-start="trace"', 1))
+    (root / "Judge.html").write_text(page.replace('data-start="overview"', 'data-start="judge"', 1))
     return output
 
 

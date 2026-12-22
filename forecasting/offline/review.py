@@ -1,10 +1,13 @@
 """Blind post-submission review. The only material sent to a judge is packet()."""
 import asyncio
+from datetime import datetime, timezone
+import hashlib
 import json
 import os
 import re
 from pathlib import Path
 import tempfile
+import time
 import urllib.request
 
 from forecasting.core import load, write_once
@@ -34,7 +37,7 @@ def packet(bundle, app):
                 submission=read_submission(app / "prediction.json", q), brief=brief)
 
 
-def deepseek(model, payload, criteria):
+def deepseek(model, payload, criteria, trace=None):
     """RewardKit's default strict JSON schema is unavailable on this JSON-object API."""
     from rewardkit.judges import build_prompt, parse_judge_response
     data = dict(model=model.split("/", 1)[1], response_format={"type": "json_object"},
@@ -44,20 +47,32 @@ def deepseek(model, payload, criteria):
     request = urllib.request.Request("https://api.deepseek.com/chat/completions",
         data=json.dumps(data, ensure_ascii=False).encode(), headers={
             "Content-Type": "application/json", "Authorization": "Bearer " + os.environ["DEEPSEEK_API_KEY"]})
+    started = datetime.now(timezone.utc).isoformat()
+    start = time.monotonic()
     with urllib.request.urlopen(request, timeout=120) as response:
         result = json.load(response)
     text = result["choices"][0]["message"]["content"]
+    if trace is not None:
+        # Only the two messages we sent and the public completion. Never serialize
+        # Request headers, provider-specific metadata or private reasoning.
+        usage = result.get("usage") or {}
+        trace.update(request=data, started=started, elapsed_ms=round((time.monotonic()-start)*1000),
+                     model=result.get("model", data["model"]), id=result.get("id"),
+                     usage={k: usage[k] for k in ("prompt_tokens", "completion_tokens",
+                            "total_tokens", "prompt_cache_hit_tokens") if k in usage},
+                     finish=result["choices"][0].get("finish_reason"), content=text,
+                     request_sha256=hashlib.sha256(request.data).hexdigest())
     return parse_judge_response(text, criteria, None)
 
 
-async def vote(model, evidence, rules):
+async def vote(model, evidence, rules, trace=None):
     os.environ.setdefault("LITELLM_LOCAL_MODEL_COST_MAP", "True")
     from rewardkit import Criterion, LLMJudge
     from rewardkit.judges import arun_llm
     criteria = [Criterion(name=f"c{i}", description=rule) for i, rule in enumerate(rules)]
     payload = json.dumps(evidence, ensure_ascii=False)
     if model.startswith("deepseek/"):
-        scores = await asyncio.to_thread(deepseek, model, payload, criteria)
+        scores = await asyncio.to_thread(deepseek, model, payload, criteria, trace)
     else:
         with tempfile.TemporaryDirectory() as temp:
             file = Path(temp) / "submission.json"
@@ -99,19 +114,36 @@ async def review_all(root, model, manifest, receipts):
             file = directory / f"sample-{i}.json"
             if not file.exists():
                 async with limit:
-                    write_once(file, await vote(model, evidence, rules))
-            samples.append(load(file))
+                    trace = {}
+                    votes = await vote(model, evidence, rules, trace)
+                    if trace:
+                        # Independent votes share one byte-identical anonymous input.
+                        shared = directory / "request.json"
+                        request = trace.pop("request")
+                        if not shared.exists():
+                            write_once(shared, request)
+                        if load(shared) != request:
+                            raise ValueError("Judge input changed between votes")
+                    write_once(file, {"votes": votes, "call": trace} if trace else votes)
+            sample = load(file)
+            samples.append(sample["votes"] if isinstance(sample, dict) else sample)
         points = aggregate(samples, evidence["citations"])
         write_once(directory / "result.json", dict(model=model, calibrated=False, points=points,
                     rubric=sum(points), citations=evidence["citations"], criteria=rules, samples=samples))
 
     tasks = []
     for key in manifest["items"]:
+        if receipts[key].get("failure"):
+            continue
         bundle = root / "frozen" / key
         if (bundle / "rubric.json").exists() and not (root / "reviews" / key / "result.json").exists():
             app = root / "jobs/forecast" / receipts[key]["trial"] / "artifacts/app"
             tasks.append(one(key, bundle, app))
-    await asyncio.gather(*tasks)
+    # One malformed response must not discard other in-flight, paid votes.
+    results = await asyncio.gather(*tasks, return_exceptions=True)
+    for result in results:
+        if isinstance(result, BaseException):
+            raise result
 
 
 def review(root, model):

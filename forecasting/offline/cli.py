@@ -17,6 +17,8 @@ def main():
     p.add_argument("--judge", help="Optional independent judge, e.g. deepseek/deepseek-v4-pro")
     p.add_argument("--compare", type=Path, action="append", default=[])
     p.add_argument("--workers", type=int, default=3)
+    p.add_argument("--record-failures", action="store_true",
+                   help="Keep terminal errors and invalid answers as unscored cases")
     args = p.parse_args()
     root = args.store.resolve()
     if args.workers < 1:
@@ -24,7 +26,7 @@ def main():
     if args.action in ("run", "forecast"):
         jobs.launch(args.source.resolve(), root, args.agent, args.model, args.workers)
     if args.action in ("run", "forecast", "seal"):
-        jobs.seal(root)
+        jobs.seal(root, record_failures=args.record_failures)
     if args.action == "review" or (args.action == "run" and args.judge):
         from forecasting.offline.review import review
         review(root, args.judge)

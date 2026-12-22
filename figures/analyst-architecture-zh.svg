@@ -75,8 +75,8 @@
   <text x="102" y="1041.9" fill="#43596f" class="normal" text-anchor="start" font-size="23" font-weight="400" data-limit="400">按题汇总，按配置对比</text>
   <text x="548" y="997.4" fill="#4176b1" class="normal" text-anchor="start" font-size="26" font-weight="600" data-limit="596">dashboard.html</text>
   <text x="548" y="1041.9" fill="#43596f" class="normal" text-anchor="start" font-size="23" font-weight="400" data-limit="596">多维分数、覆盖题数、逐题答卷及评语</text>
-  <text x="1220" y="997.4" fill="#4176b1" class="normal" text-anchor="start" font-size="26" font-weight="600" data-limit="596">ATIF.html   ·   summary.json</text>
-  <text x="1220" y="1041.9" fill="#43596f" class="normal" text-anchor="start" font-size="23" font-weight="400" data-limit="596">检索轨迹，导出结构化结果</text>
+  <text x="1220" y="997.4" fill="#4176b1" class="normal" text-anchor="start" font-size="26" font-weight="600" data-limit="596">ATIF.html   ·   Judge.html   ·   summary.json</text>
+  <text x="1220" y="1041.9" fill="#43596f" class="normal" text-anchor="start" font-size="23" font-weight="400" data-limit="596">回放选手与裁判，导出结构化结果</text>
   <polyline points="348,874 348,953" fill="none" stroke="#93aabe" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="none" />
   <path d="M348 953l-7 -14l14 0Z" fill="#93aabe" />
   <polyline points="960,874 960,953" fill="none" stroke="#93aabe" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="none" />

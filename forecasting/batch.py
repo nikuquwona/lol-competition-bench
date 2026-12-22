@@ -11,7 +11,7 @@ import sys
 from forecasting.cli import now
 from forecasting.core import ID, load, question, write_once, PROBABILITY_PROTOCOL
 from forecasting.dashboard import CATALOG, render
-from forecasting.native import AGENTS
+from forecasting.native import ONLINE_AGENTS as AGENTS
 from evaluation.cli.search import CREDENTIALS
 
 

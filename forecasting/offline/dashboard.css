@@ -149,3 +149,23 @@ dialog>.row{padding:18px 22px;border-bottom:1px solid var(--line)}#explain{paddi
 
 .caseTitle{grid-column:1/-1;text-align:left;font-size:13px;color:var(--muted);font-weight:600}
 .duel:has(.caseTitle){row-gap:6px}
+.jblock{border-top:1px solid var(--line);padding:4px 0}
+.jblock summary,.jstats{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.jblock summary{padding:15px 0;color:var(--text);font-weight:600;list-style:none}
+.jblock[open]>summary svg{transform:rotate(180deg)}
+.jblock pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:460px;overflow:auto;font-size:12px}
+.jstats{flex-wrap:wrap;padding-bottom:18px;color:var(--muted);font-size:13px}
+.jstats b{display:block;color:var(--text);font:16px var(--mono);margin-top:5px}
+.jdecision{padding:12px 0 15px}.jdecision b{line-height:1.9}.jdecision .badge{margin-right:10px}
+.jdecision .prose{margin-top:9px}.jtotal{margin-top:24px}.jtotal strong{font-size:20px;color:var(--lime)}
+@media(max-width:700px){
+ nav{white-space:nowrap;overflow-x:auto}nav a{gap:4px}
+ .votes{order:0;padding:12px 14px}.votes h3,.votes .meta,.votes .primary{display:none}
+ .vote-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+ .vote-list .agentChoice{display:grid;grid-template-columns:1fr;gap:3px;text-align:center;padding:8px 0;border:1px solid var(--line);border-radius:7px}
+ .vote-list .agentChoice.selected{border-color:var(--lime)}.vote-list small{display:none}
+ .votes .jtotal{margin-top:10px;padding:0}.votes .jtotal:before{content:"逐项多数票";color:var(--muted)}
+ .jstats{display:grid;grid-template-columns:repeat(2,1fr)}
+}
+@media(max-width:380px){nav svg{display:none}}
+.scope{gap:12px;flex-wrap:wrap;margin:0 0 16px}.scope .toggle{margin:0;display:flex}.scope button{padding:7px 14px}

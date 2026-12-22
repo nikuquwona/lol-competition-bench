@@ -1,6 +1,8 @@
 """Offline protocol checks. No Docker daemon, credentials or model calls."""
+import io
 import json
 import math
+import os
 from pathlib import Path
 import shutil
 import tempfile
@@ -11,7 +13,8 @@ from unittest.mock import patch
 from forecasting.core import load, write_once
 from forecasting.offline import jobs, scoring, review
 from forecasting.offline.dataset import DEFAULT, POLICY, freeze, digest, check_evidence
-from forecasting.offline.report import collect, prose, report, trace_view
+from forecasting.offline.report import collect, judge_trace, prose, report, trace_view
+from forecasting.offline.trajectories import export_cli_trace
 
 
 class FiveTasks(unittest.TestCase):
@@ -66,7 +69,11 @@ class FiveTasks(unittest.TestCase):
 
     def test_native_tasks_have_no_search_or_labels(self):
         # No outcome files exist while compiling for a future competition.
-        manifest = self.prepare("codex")
+        old = os.umask(0o077)
+        try:
+            manifest = self.prepare("codex")
+        finally:
+            os.umask(old)
         self.assertEqual(len(manifest["items"]), 5)
         count = 0
         for key in manifest["items"]:
@@ -80,6 +87,9 @@ class FiveTasks(unittest.TestCase):
             self.assertEqual(main["network_mode"], "none")
             self.assertNotIn("BENCH_SECRETS_DIR", str(main))
             self.assertFalse((env / "gateway/search.py").exists())
+            self.assertEqual((env / "data").stat().st_mode & 0o777, 0o755)
+            for path in (env / "data").iterdir():
+                self.assertEqual(path.stat().st_mode & 0o777, 0o644)
             self.assertEqual({p.name for p in (env / "data").iterdir()}, {"README.md", "question.json", "games.jsonl"})
             self.assertEqual(set(load(env / "data/question.json")), {"question", "options", "resolution_rule"})
             materials = (task / "instruction.md").read_text() + "".join(p.read_text() for p in (env / "data").iterdir())
@@ -122,6 +132,8 @@ class FiveTasks(unittest.TestCase):
         self.assertEqual(args[:2], ["job", "regrade"])
         tag = args[args.index("--job-name") + 1]
         for task in args[args.index("-p") + 1].iterdir():
+            if not (args[2] / task.name).exists():
+                continue
             target = self.root / "jobs" / tag / task.name
             shutil.copytree(self.root / "jobs/forecast" / task.name / "artifacts", target / "artifacts")
             scoring.verify(target / "artifacts/app", task / "environment/data", task / "tests", target / "verifier")
@@ -189,6 +201,104 @@ class FiveTasks(unittest.TestCase):
             file.write_text(bad)
             with self.assertRaises(ValueError):
                 scoring.read_submission(file, q)
+
+    def test_failure_mode_keeps_inference_checks_for_scored_trials(self):
+        journal = self.tmp / "wire.jsonl"
+        model = "deepseek-flash"
+        request = dict(type="request", call_id="1", provider="deepseek", model=model)
+        response = dict(type="response", call_id="1", status=429)
+        self.assertEqual(jobs.inference_calls(journal, model, failed=True), 0)
+        journal.write_text("\n".join(map(json.dumps, [request, response])))
+        self.assertEqual(jobs.inference_calls(journal, model, failed=True), 1)
+        with self.assertRaisesRegex(ValueError, "No successful"):
+            jobs.inference_calls(journal, model, failed=False)
+        response["status"] = 200
+        journal.write_text("\n".join(map(json.dumps, [request, response])))
+        self.assertEqual(jobs.inference_calls(journal, model, failed=False), 1)
+        journal.write_text(json.dumps({"route": "/bench/search"}))
+        with self.assertRaisesRegex(ValueError, "Online retrieval"):
+            jobs.inference_calls(journal, model, failed=True)
+
+    def test_failed_trials_remain_visible_but_unscored(self):
+        self.fake_trials()
+        folder = self.root / "jobs/forecast"
+        write_once(folder / "config.json", {})
+        trials = sorted(folder.glob("*/result.json"))
+        row = load(trials[0])
+        row["exception_info"] = {"exception_type": "AgentTimeoutError"}
+        trials[0].write_text(json.dumps(row))
+        (trials[1].parent / "artifacts/app/prediction.json").write_text("{}")
+        with self.assertRaises(ValueError):
+            jobs.seal(self.root)
+        jobs.seal(self.root, record_failures=True)
+        for task in self.catalog["tasks"]:
+            name = task["slug"] + ".outcome.json"
+            shutil.copyfile(DEFAULT.parents[1] / "forecasting" / self.bank.name / name, self.bank / name)
+        with patch.object(jobs, "harbor", side_effect=self.fake_regrade):
+            jobs.regrade(self.root, self.source, 2)
+        result = collect(self.root)
+        self.assertEqual(result["metrics"]["accuracy"]["n"], 3)
+        failed = [c for c in result["cases"] if c["failure"]]
+        self.assertEqual({c["failure"] for c in failed}, {"AgentTimeoutError", "InvalidSubmission"})
+        self.assertTrue(all(not c["rewards"] and c["probabilities"] is None for c in failed))
+        self.assertTrue((folder / trials[0].parent.name / "result.json").exists())
+        self.assertTrue(report(self.root).is_file())
+
+    def test_judge_trace_is_real_anonymous_and_resumable(self):
+        self.fake_trials()
+        jobs.seal(self.root)
+        answer = {f"c{i}": dict(score="yes", reasoning="测试理由") for i in range(5)}
+        def respond(request, timeout):
+            self.assertNotIn(b"Authorization", request.data)
+            data = json.loads(request.data)
+            self.assertEqual(data["thinking"], {"type": "disabled"})
+            packet = json.loads(data["messages"][1]["content"])
+            self.assertFalse({"harness", "model", "outcome", "reference", "trace"} & packet.keys())
+            message = dict(content=json.dumps(answer), reasoning_content="hidden-text")
+            result = dict(id="test-response", choices=[dict(message=message, finish_reason="stop")],
+                          usage=dict(total_tokens=42, private_field="do-not-export"))
+            return io.BytesIO(json.dumps(result).encode())
+        model = "deepseek/deepseek-v4-pro"
+        with patch.dict(os.environ, DEEPSEEK_API_KEY="test-secret", LITELLM_LOCAL_MODEL_COST_MAP="True"), \
+             patch("urllib.request.urlopen", side_effect=respond) as api:
+            review.review(self.root, model)
+            review.review(self.root, model)
+            self.assertEqual(api.call_count, 12)
+        report(self.root)
+        page = (self.root / "Judge.html").read_text()
+        self.assertIn('data-start="judge"', page)
+        self.assertIn("test-response", page)
+        self.assertNotIn("test-response", (self.root / "summary.json").read_text())
+        for text in ["test-secret", "hidden-text", "do-not-export", "</script><script>bad"]:
+            self.assertNotIn(text, page)
+        folder = next((self.root / "reviews").glob("*/result.json")).parent
+        result = load(folder / "result.json")
+        self.assertEqual(judge_trace(folder, result)["calls"][0]["usage"], {"total_tokens": 42})
+        (folder / "request.json").write_text("{}")
+        with self.assertRaisesRegex(ValueError, "does not match"):
+            judge_trace(folder, result)
+        (folder / "request.json").unlink()
+        self.assertIsNone(judge_trace(folder, result))
+
+    def test_native_cli_traces_match_tools_to_results(self):
+        for agent, events in {
+            "dsh": [dict(type="status", phase="step_start"), dict(type="thinking", text="hidden-text"),
+                    dict(type="tool_call", callId="id", tool="bash", input={"command": "pwd"}),
+                    dict(type="tool_result", callId="id", result="/app"),
+                    dict(type="status", phase="step_end", usage=dict(inputTokens=5, outputTokens=3))],
+            "mcode": [dict(type="item.completed", timestampMs=1000,
+                           item=dict(type="tool_call", toolCall=dict(id="id", name="bash",
+                                     input={"command": "pwd"}, output={"content": [dict(type="text", text="/app")]})))],
+        }.items():
+            folder = self.tmp / agent / "agent"
+            folder.mkdir(parents=True)
+            events[0]["sessionId"] = "test-session"
+            (folder / (agent + ".jsonl")).write_text("\n".join(map(json.dumps, events)))
+            export_cli_trace(folder, agent, "0.1", "deepseek-flash", "test")
+            view = trace_view(folder.parent)
+            self.assertEqual(view["origin"], agent + ".jsonl")
+            self.assertEqual(view["steps"][1]["tools"][0]["output"], "/app")
+            self.assertNotIn("hidden-text", (folder / "trajectory.json").read_text())
 
     def test_review_majority_and_citations(self):
         samples = [[{"pass_check": x} for x in row] for row in

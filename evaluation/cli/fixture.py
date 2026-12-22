@@ -12,6 +12,13 @@ def command_for(tools, command=COMMAND):
     for t in tools:
         entry = t.get("function", t)
         name = entry.get("name", "")
+        if name == "run_code" and "tools.bash" in entry.get("description", ""):
+            return name, {
+                "code": "return await tools.bash(" + json.dumps({
+                    "command": command, "description": "Write the benchmark forecast"
+                }) + ")",
+                "description": "Write the benchmark forecast",
+            }
         if name.lower() in (
             "bash",
             "shell",

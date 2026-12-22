@@ -20,8 +20,8 @@
   <rect x="540" y="363" width="425" height="235" rx="20" fill="#eaf8f4" stroke="#bee3d8" stroke-width="2" stroke-dasharray="none" />
   <text x="567" y="403.4" fill="#287b70" class="normal" text-anchor="start" font-size="20" font-weight="600" data-limit="371">Trial   /   main</text>
   <text x="567" y="453.4" fill="#283f58" class="normal" text-anchor="start" font-size="29" font-weight="600" data-limit="371">分析师的 Harness</text>
-  <text x="567" y="504.2" fill="#43596f" class="normal" text-anchor="start" font-size="21" font-weight="400" data-limit="371">Codex、Claude Code、Pi 或 Kimi</text>
-  <text x="567" y="537.2" fill="#43596f" class="normal" text-anchor="start" font-size="21" font-weight="400" data-limit="371">用 Python 或 Shell 读取本题资料</text>
+  <text x="567" y="504.2" fill="#43596f" class="normal" text-anchor="start" font-size="21" font-weight="400" data-limit="371">Codex、Claude Code、Pi、Kimi Code</text>
+  <text x="567" y="537.2" fill="#43596f" class="normal" text-anchor="start" font-size="21" font-weight="400" data-limit="371">MiniMax Code、dsh</text>
   <text x="567" y="570.2" fill="#43596f" class="normal" text-anchor="start" font-size="21" font-weight="400" data-limit="371">独立工作区，无外网，无真实密钥</text>
   <rect x="1036" y="363" width="402" height="235" rx="20" fill="#f4f1fe" stroke="#dcd5f3" stroke-width="2" stroke-dasharray="none" />
   <text x="1063" y="403.4" fill="#7461a6" class="normal" text-anchor="start" font-size="20" font-weight="600" data-limit="348">Trial   /   gateway</text>
@@ -61,7 +61,7 @@
   <text x="1063" y="692.4" fill="#7461a6" class="normal" text-anchor="start" font-size="20" font-weight="600" data-limit="348">私有   /   wire/题号</text>
   <text x="1063" y="741.8" fill="#283f58" class="normal" text-anchor="start" font-size="27" font-weight="600" data-limit="348">请求与响应日志</text>
   <text x="1063" y="793.2" fill="#43596f" class="normal" text-anchor="start" font-size="21" font-weight="400" data-limit="348">核验模型调用、工具和日期提示</text>
-  <text x="1063" y="825.2" fill="#43596f" class="normal" text-anchor="start" font-size="21" font-weight="400" data-limit="348">原始日志留在本地，不进看板</text>
+  <text x="1063" y="825.2" fill="#43596f" class="normal" text-anchor="start" font-size="21" font-weight="400" data-limit="348">选手的网关原始日志不进看板</text>
   <rect x="1509" y="652" width="339" height="207" rx="20" fill="#fff6e9" stroke="#efdcb9" stroke-width="2" stroke-dasharray="none" />
   <text x="1536" y="692.4" fill="#9e6d28" class="normal" text-anchor="start" font-size="20" font-weight="600" data-limit="285">评测端私有</text>
   <text x="1536" y="741.8" fill="#283f58" class="normal" text-anchor="start" font-size="27" font-weight="600" data-limit="285">与作答区隔离</text>

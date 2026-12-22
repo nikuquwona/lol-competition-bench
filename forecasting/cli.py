@@ -8,7 +8,7 @@ from pathlib import Path
 
 from forecasting.core import compile_task, load, question, record_prediction, score, settle, write_once, ID, PROBABILITY_PROTOCOL, LEGACY_PROTOCOL, top_choice_correct
 from evaluation.cli.search import PROVIDERS, CREDENTIALS
-from forecasting.native import AGENTS, native_run
+from forecasting.native import ONLINE_AGENTS as AGENTS, native_run
 from forecasting.integrity import classify
 
 

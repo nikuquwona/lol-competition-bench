@@ -215,10 +215,10 @@
         <mxCell id="n58" parent="report" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;resizable=1;spacing=0;whiteSpace=nowrap;overflow=visible;align=left;verticalAlign=middle;fontFamily=Helvetica;fontSize=23;fontStyle=0;fontColor=#43596f;" value="多维分数、覆盖题数、逐题答卷及评语">
           <mxGeometry x="476" y="62" width="596" height="38" as="geometry" />
         </mxCell>
-        <mxCell id="n59" parent="report" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;resizable=1;spacing=0;whiteSpace=nowrap;overflow=visible;align=left;verticalAlign=middle;fontFamily=Helvetica;fontSize=26;fontStyle=1;fontColor=#4176b1;" value="ATIF.html   ·   summary.json">
+        <mxCell id="n59" parent="report" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;resizable=1;spacing=0;whiteSpace=nowrap;overflow=visible;align=left;verticalAlign=middle;fontFamily=Helvetica;fontSize=26;fontStyle=1;fontColor=#4176b1;" value="ATIF.html   ·   Judge.html   ·   summary.json">
           <mxGeometry x="1148" y="17" width="596" height="37" as="geometry" />
         </mxCell>
-        <mxCell id="n60" parent="report" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;resizable=1;spacing=0;whiteSpace=nowrap;overflow=visible;align=left;verticalAlign=middle;fontFamily=Helvetica;fontSize=23;fontStyle=0;fontColor=#43596f;" value="检索轨迹，导出结构化结果">
+        <mxCell id="n60" parent="report" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;resizable=1;spacing=0;whiteSpace=nowrap;overflow=visible;align=left;verticalAlign=middle;fontFamily=Helvetica;fontSize=23;fontStyle=0;fontColor=#43596f;" value="回放选手与裁判，导出结构化结果">
           <mxGeometry x="1148" y="62" width="596" height="38" as="geometry" />
         </mxCell>
         <mxCell edge="1" id="n61" parent="1" style="edgeStyle=none;rounded=0;html=0;strokeColor=#93aabe;strokeWidth=3;endArrow=block;startArrow=none;startFill=1;endFill=1;endSize=5;startSize=5;dashed=0;exitX=0.500000;exitY=1.000000;exitPerimeter=0;entryX=0.155405;entryY=0.000000;entryPerimeter=0;" source="result" target="report">
@@ -304,10 +304,10 @@
         <mxCell id="n14" parent="cli" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;resizable=1;spacing=0;whiteSpace=nowrap;overflow=visible;align=left;verticalAlign=middle;fontFamily=Helvetica;fontSize=29;fontStyle=1;fontColor=#283f58;" value="分析师的 Harness">
           <mxGeometry x="27" y="60" width="371" height="41" as="geometry" />
         </mxCell>
-        <mxCell id="n15" parent="cli" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;resizable=1;spacing=0;whiteSpace=nowrap;overflow=visible;align=left;verticalAlign=middle;fontFamily=Helvetica;fontSize=21;fontStyle=0;fontColor=#43596f;" value="Codex、Claude Code、Pi 或 Kimi">
+        <mxCell id="n15" parent="cli" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;resizable=1;spacing=0;whiteSpace=nowrap;overflow=visible;align=left;verticalAlign=middle;fontFamily=Helvetica;fontSize=21;fontStyle=0;fontColor=#43596f;" value="Codex、Claude Code、Pi、Kimi Code">
           <mxGeometry x="27" y="118" width="371" height="32" as="geometry" />
         </mxCell>
-        <mxCell id="n16" parent="cli" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;resizable=1;spacing=0;whiteSpace=nowrap;overflow=visible;align=left;verticalAlign=middle;fontFamily=Helvetica;fontSize=21;fontStyle=0;fontColor=#43596f;" value="用 Python 或 Shell 读取本题资料">
+        <mxCell id="n16" parent="cli" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;resizable=1;spacing=0;whiteSpace=nowrap;overflow=visible;align=left;verticalAlign=middle;fontFamily=Helvetica;fontSize=21;fontStyle=0;fontColor=#43596f;" value="MiniMax Code、dsh">
           <mxGeometry x="27" y="151" width="371" height="32" as="geometry" />
         </mxCell>
         <mxCell id="n17" parent="cli" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;resizable=1;spacing=0;whiteSpace=nowrap;overflow=visible;align=left;verticalAlign=middle;fontFamily=Helvetica;fontSize=21;fontStyle=0;fontColor=#43596f;" value="独立工作区，无外网，无真实密钥">
@@ -406,7 +406,7 @@
         <mxCell id="n43" parent="wire" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;resizable=1;spacing=0;whiteSpace=nowrap;overflow=visible;align=left;verticalAlign=middle;fontFamily=Helvetica;fontSize=21;fontStyle=0;fontColor=#43596f;" value="核验模型调用、工具和日期提示">
           <mxGeometry x="27" y="118" width="348" height="32" as="geometry" />
         </mxCell>
-        <mxCell id="n44" parent="wire" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;resizable=1;spacing=0;whiteSpace=nowrap;overflow=visible;align=left;verticalAlign=middle;fontFamily=Helvetica;fontSize=21;fontStyle=0;fontColor=#43596f;" value="原始日志留在本地，不进看板">
+        <mxCell id="n44" parent="wire" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;resizable=1;spacing=0;whiteSpace=nowrap;overflow=visible;align=left;verticalAlign=middle;fontFamily=Helvetica;fontSize=21;fontStyle=0;fontColor=#43596f;" value="选手的网关原始日志不进看板">
           <mxGeometry x="27" y="150" width="348" height="32" as="geometry" />
         </mxCell>
         <mxCell id="private" parent="1" vertex="1" style="rounded=1;absoluteArcSize=1;arcSize=40;fillColor=#fff6e9;strokeColor=#efdcb9;strokeWidth=2;container=1;collapsible=0;recursiveResize=0;connectable=1;dashed=0;dashPattern=5 4;" value="">

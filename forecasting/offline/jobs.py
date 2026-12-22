@@ -7,6 +7,7 @@ from pathlib import Path
 import subprocess
 import tempfile
 
+from evaluation.cli.gateway import MAX_CALLS
 from forecasting.cli import now
 from forecasting.core import load, write_once, stamp, settle
 from forecasting.native import AGENTS, adapter_args, ROOT
@@ -47,12 +48,12 @@ def launch(source, root, harness, model, workers):
                **{dummy_key: "bench-isolated"})
 
 
-def trials(job):
+def trials(job, *, record_failures=False):
     result = {}
     for path in job.glob("*/result.json"):
         data = load(path)
         key = data["task_name"]
-        if key in result or data.get("exception_info") or not data.get("finished_at"):
+        if key in result or (data.get("exception_info") and not record_failures) or not data.get("finished_at"):
             raise ValueError(f"Duplicate or failed trial for {key}. Inspect {path}")
         result[key] = (path.parent, data)
     return result
@@ -66,26 +67,53 @@ def verify_inputs(root):
     return manifest
 
 
-def attest(root, key, path, harness, model):
+def inference_calls(journal, model, *, failed):
+    if failed and not journal.exists():
+        return 0
+    requests, successes = set(), set()
+    with journal.open() as events:
+        for line in events:
+            event = json.loads(line)
+            if event.get("route") in ("/bench/fetch", "/bench/search"):
+                raise ValueError("Online retrieval in offline run")
+            if (event.get("type") == "request" and event.get("provider") == "deepseek"
+                    and event.get("model") == model):
+                requests.add(event["call_id"])
+            if event.get("type") == "response" and event.get("status") == 200:
+                successes.add(event["call_id"])
+    if not failed and not requests.intersection(successes):
+        raise ValueError("No successful inference")
+    return len(requests)
+
+
+def attest(root, key, path, harness, model, *, failed=False):
     from harbor.models.trajectories import Trajectory
-    trace = Trajectory.model_validate_json((path / "agent/trajectory.json").read_text())
     agent, _, version, _, _ = AGENTS[harness]
+    calls = inference_calls(root / "wire" / key / "model-context.jsonl", model, failed=failed)
+    folder = path / "agent"
+    trace_path = folder / "trajectory.json"
+    if harness in ("mcode", "dsh") and not trace_path.exists() and (folder / f"{harness}.jsonl").is_file():
+        from forecasting.offline.trajectories import export_cli_trace
+        instruction = (root / "frozen" / key / "instruction.md").read_text()
+        try:
+            export_cli_trace(folder, harness, version, model, instruction)
+        except ValueError:
+            # A failed CLI may exit before the first complete JSONL event.
+            if not failed:
+                raise
+    if failed and not trace_path.exists():
+        return dict(calls=calls)
+    trace = Trajectory.model_validate_json(trace_path.read_text())
     if trace.agent.name != agent or trace.agent.version != version:
         raise ValueError("Wrong adapter identity")
-    events = [json.loads(line) for line in (root / "wire" / key / "model-context.jsonl").read_text().splitlines()]
-    requests = {e["call_id"] for e in events if e.get("type") == "request" and e.get("provider") == "deepseek" and e.get("model") == model}
-    if any(e.get("route") in ("/bench/fetch", "/bench/search") for e in events):
-        raise ValueError("Online retrieval in offline run")
-    if not any(e.get("type") == "response" and e.get("call_id") in requests and e.get("status") == 200 for e in events):
-        raise ValueError("No successful inference")
-    return dict(adapter=agent, version=version, calls=len(requests), steps=len(trace.steps),
-                atif_sha256=digest(path / "agent/trajectory.json"))
+    return dict(adapter=agent, version=version, calls=calls, steps=len(trace.steps),
+                atif_sha256=digest(trace_path))
 
 
-def seal(root):
+def seal(root, *, record_failures=False):
     manifest = verify_inputs(root)
     job = root / "jobs/forecast"
-    records = trials(job)
+    records = trials(job, record_failures=record_failures)
     if records.keys() != manifest["items"].keys():
         raise ValueError("Incomplete job. Check Harbor results before sealing.")
     receipts = {}
@@ -93,13 +121,27 @@ def seal(root):
         bundle = root / "frozen" / key
         q = load(bundle / "question.json")
         app = path / "artifacts/app"
-        read_submission(app / "prediction.json", q)
-        if (bundle / "rubric.json").exists():
-            brief = app / "brief.md"
-            if brief.is_symlink() or not brief.is_file() or brief.stat().st_size > 65536 or not brief.read_text().strip():
-                raise ValueError(f"{key} missing a valid brief")
-        native = manifest["harness"] != "oracle"
-        info = attest(root, key, path, manifest["harness"], manifest["model"]) if native else {}
+        failure = (data.get("exception_info") or {}).get("exception_type")
+        if not failure:
+            try:
+                read_submission(app / "prediction.json", q)
+                if (bundle / "rubric.json").exists():
+                    brief = app / "brief.md"
+                    if brief.is_symlink() or not brief.is_file() or brief.stat().st_size > 65536 or not brief.read_text().strip():
+                        raise ValueError(f"{key} missing a valid brief")
+            except (ValueError, FileNotFoundError):
+                if not record_failures:
+                    raise
+                failure = "InvalidSubmission"
+        harness = manifest["harness"]
+        info = {}
+        if harness != "oracle":
+            info = attest(root, key, path, harness, manifest["model"], failed=bool(failure))
+        if failure:
+            info["failure"] = failure
+            message = (data.get("exception_info") or {}).get("exception_message") or ""
+            if info.get("calls") == MAX_CALLS and "429" in message:
+                info["call_limit"] = MAX_CALLS
         end = stamp(data["finished_at"])
         before = stamp(q["as_of"]) <= stamp(data["started_at"]) <= end < stamp(q["cutoff"])
         receipts[key] = dict(trial=path.name, submitted_at=data["finished_at"], before_cutoff=before,
@@ -151,10 +193,22 @@ def regrade(root, source, workers):
     tasks = root / "verifiers" / tag
     for key, config in settings.items():
         build_task(tasks / key, root / "frozen" / key, settlement=config)
-    harbor(["job", "regrade", root / "jobs/forecast", "-p", tasks, "--job-name", tag,
+    source_job = root / "jobs/forecast"
+    eligible = {key for key, row in receipts.items() if not row.get("failure")}
+    if not eligible:
+        return
+    if len(eligible) < len(receipts):
+        # A Harbor regrade enumerates every trial in the input job. Expose only
+        # finished submissions without changing the original trial directories.
+        subset = root / "regrade-inputs" / tag
+        subset.mkdir(parents=True)
+        for name in ["config.json", *(receipts[key]["trial"] for key in eligible)]:
+            (subset / name).symlink_to((source_job / name).resolve())
+        source_job = subset
+    harbor(["job", "regrade", source_job, "-p", tasks, "--job-name", tag,
             "-o", root / "jobs", "-n", workers])
     rows = trials(root / "jobs" / tag)
-    if rows.keys() != settings.keys():
+    if rows.keys() != eligible:
         raise ValueError("Incomplete regrade")
     sealed(root)
     scores = {}

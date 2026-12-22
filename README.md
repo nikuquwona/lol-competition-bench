@@ -6,6 +6,8 @@
 
 [![LoL 分析师能力评测](figures/analyst-architecture-zh.png)](figures/analyst-architecture-zh.svg)
 
+**代码交互图**　[任务调度](figures/harbor-job-zh.svg) → [容器与模型调用](figures/harbor-trial-zh.svg) → [盲审与结算](figures/harbor-eval-zh.svg) · [编辑三页 draw.io](figures/harbor-sequence.drawio)
+
 [四页架构图（draw.io）](figures/analyst-architecture.drawio) · [执行与隔离](figures/analyst-trial-zh.svg) · [评审与结算](figures/analyst-scoring-zh.svg) · [模型输入与 ATIF](figures/analyst-trace-zh.svg) · [Harbor 代码流程图](docs/harbor-flow.html)
 
 [KT 对 T1 第三局 · 题面与评分试算](docs/kt-t1-game3.html) · [经典对局数据卡](datasets/offline/worlds-classics/) · [五题快速验证](datasets/offline/worlds-2026/)
@@ -27,7 +29,15 @@ uv pip install --python .venv/bin/python harbor==0.25.0 harbor-rewardkit==0.2.4
   --judge deepseek/deepseek-v4-pro --compare .work/uniform
 ```
 
-分步运行经典对局时，`forecast` 和 `settle` 需带同一 `--source`。打开 `.work/flash/dashboard.html` 查看配置对比、逐题概率与盲审记录。`ATIF.html` 直接进入轨迹页，可以搜索命令和返回值、筛选失败调用。题面、简报、裁判评语和 Agent 消息都支持 Markdown 阅读与原文切换。两个页面均可离线单独打开，`summary.json` 保留原始文本。看板是本地文件，包含模型输出，分享前请检查内容。原始模型日志保留在本地。
+离线模式支持 `codex`、`claude`、`pi`、`kimi`、`mcode`（MiniMax Code）和 `dsh`。每组指定不同的 `--store`。分步跑经典对局时，`forecast` 和 `settle` 要带同一 `--source`。
+
+- `dashboard.html` 看各组交卷率和单题预测。用 `--compare` 合并相同题集的运行，可按指标切换到各组共同完成的题。
+- `ATIF.html` 回放选手的操作与工具返回。MiniMax Code 和 dsh 的轨迹由本项目从原生事件转换，页面标明来源。
+- `Judge.html` 查看 DeepSeek 盲审的三次独立调用，包括实际输入、逐项判定、理由和用量。旧记录缺失的内容不补造。
+
+三个页面都可离线打开。分享前检查题目资料、裁判提示和模型输出。网关原始日志单独保留在本地。
+
+默认封存要求所有题都交回有效答卷。若有失败，确认整批已结束后可运行 `./bench offline seal --record-failures --store <原目录>`。失败题保留在看板中，不计分。
 
 ## 等赛果再结算
 
