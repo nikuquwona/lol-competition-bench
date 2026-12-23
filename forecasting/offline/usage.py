@@ -56,6 +56,24 @@ def _counts(event):
     return sum(inputs), output
 
 
+def payment_required(journal: Path) -> bool:
+    """Distinguish an upstream HTTP 402 from an agent failure without publishing error bodies."""
+    try:
+        with journal.open("rb") as stream:
+            for line in stream:
+                if b"402" not in line:
+                    continue
+                try:
+                    event = json.loads(line)
+                except ValueError:
+                    continue
+                if isinstance(event, dict) and event.get("type") == "response" and event.get("status") == 402:
+                    return True
+    except OSError:
+        pass  # Archived runs may intentionally omit their private journals.
+    return False
+
+
 def measure(journal: Path) -> dict[str, int | None]:
     """One turn per successful inference. Never publish a partial token sum."""
     turns = inputs = outputs = 0

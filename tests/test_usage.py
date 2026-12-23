@@ -5,7 +5,7 @@ from tempfile import TemporaryDirectory
 import unittest
 
 from forecasting.gateway.wire import FILENAME, WireLog
-from forecasting.offline.usage import efficiency, measure
+from forecasting.offline.usage import efficiency, measure, payment_required
 
 
 CHAT = "/chat/completions"
@@ -69,6 +69,16 @@ class UsageTests(unittest.TestCase):
             record(log, CHAT, state="client_disconnected")
             record(log, "/bench/search", {}, stream=False)
         self.assertEqual(measure(self.path), dict(turns=3, input_tokens=26, output_tokens=5, tokens=31))
+
+    def test_only_actual_402_responses_flag_billing(self):
+        self.assertFalse(payment_required(self.path))
+        with WireLog(self.path) as log:
+            record(log, CHAT, status=429)
+            record(log, CHAT, {"usage": {"prompt_tokens": 402, "completion_tokens": 1}})
+            self.assertFalse(payment_required(self.path))
+            record(log, CHAT, status=402)
+        self.assertTrue(payment_required(self.path))
+        self.assertEqual(measure(self.path)["turns"], 1)
 
     def test_missing_truncated_or_incomplete_counters_never_return_partial_sum(self):
         self.assertEqual(measure(self.path), dict.fromkeys(("turns", "input_tokens", "output_tokens", "tokens")))

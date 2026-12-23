@@ -108,11 +108,16 @@ class WorldsClassics(unittest.TestCase):
         patches = jsonl(evidence / "patches.jsonl")
         ranked = jsonl(evidence / "ranked.jsonl")
         self.assertEqual({g["stage"] for g in regional}, {"LCK", "LPL", "LCS", "LCP", "LEC"})
+        self.assertEqual(len(regional), 516)
+        self.assertEqual(len({(r["pool"], r["series"]) for r in regional}), 190)
+        self.assertEqual(len(ranked), 53)
+        self.assertEqual(len({r["id"] for r in ranked}), len(ranked))
+        self.assertEqual(len({(r["source"], r["player"]) for r in ranked}), len(ranked))
         self.assertCountEqual([p["pool"] for p in patches], self.catalog["pools"])
         sources = {}
         for record in ranked:
             record["sample"] = sources.setdefault(record["source"], f"SRC{len(sources)+1}")
-        self.assertTrue(sources)
+        self.assertEqual(len(sources), 35)
         for item in self.catalog["tasks"]:
             pool, key, teams = item["pool"], item["slug"], set(item["teams"])
             data = self.root / "tasks" / key / "environment/data"
@@ -141,6 +146,26 @@ class WorldsClassics(unittest.TestCase):
                         public = {k: v for k, v in record.items() if k not in {"pool", "published_at", "source"}}
                         expected.append(dict(public, age_days=age.days))
                 self.assertEqual(jsonl(data / "ranked.jsonl"), expected)
+                self.assertTrue(1 <= len(expected) <= 15)
+                self.assertTrue(203 <= len(local) + len(games) <= 280)
+
+    def test_missing_fields_and_team_gold_signs_match_the_guide(self):
+        folder = SOURCE / "evidence"
+        for game in jsonl(folder / "games.jsonl") + jsonl(folder / "regional.jsonl"):
+            missing = game["stage"] == "LPL" or (game["pool"], game["stage"]) == ("2024", "MSI")
+            with self.subTest(game=game["id"], pool=game["pool"]):
+                self.assertEqual(game["blue_gd15"] is None, missing)
+                for side, sign in (("blue", 1), ("red", -1)):
+                    players = [p for p in game["players"] if p["side"] == side]
+                    for player in players:
+                        for field in ("gd15", "csd15"):
+                            self.assertEqual(player[field] is None, missing)
+                    if not missing:
+                        self.assertEqual(sum(p["gd15"] for p in players), sign * game["blue_gd15"])
+                    stats = game["stats"][side]
+                    self.assertEqual(stats["firstbaron"] is None, missing)
+                    for field in ("firstdragon", "firsttower", "void_grubs", "heralds"):
+                        self.assertEqual(stats[field] is None, missing and game["pool"] == "2024")
 
     def test_supplements_exclude_future_and_unconfirmed_players(self):
         item = next(t for t in self.catalog["tasks"] if t["slug"] == "w2025-f-kt-t1-series")
@@ -222,7 +247,26 @@ class WorldsClassics(unittest.TestCase):
         self.assertEqual(len(rows), len(self.manifest["items"]))
         self.assertEqual({row["question_id"] for row in rows}, set(self.manifest["items"]))
         shared = [row for row in rows if all(row[a] for a in agents)]
-        self.assertEqual(len(shared), 21)
+        self.assertEqual(len(agents), 6)
+        self.assertTrue(shared)
+        with (repo / "docs/usage.csv").open() as file:
+            usage = {(r["question_id"], r["agent"]): r for r in csv.DictReader(file)}
+        self.assertEqual(set(usage), {(row["question_id"], a) for a in agents for row in rows})
+        for row in rows:
+            for a in agents:
+                record = usage[row["question_id"], a]
+                self.assertEqual(bool(row[a]), record["status"] == "settled")
+                if record["tokens"]:
+                    self.assertEqual(int(record["input_tokens"]) + int(record["output_tokens"]), int(record["tokens"]))
+                else:
+                    self.assertFalse(record["input_tokens"] or record["output_tokens"])
+
+        def rate(unit, scale, agent, scores):
+            metered = [(s["brier_reward"], int(usage[row["question_id"], agent][unit]))
+                       for s, row in zip(scores, shared)
+                       if all(int(usage[row["question_id"], a][unit] or 0) > 0 for a in agents)]
+            return scale * sum(score for score, _ in metered) / sum(cost for _, cost in metered)
+
         names = {"mcode": "MiniMax Code", "dsh": "dsh", "kimi": "Kimi Code", "claude": "Claude Code"}
         readme = (repo / "README.md").read_text()
         for agent in agents:
@@ -242,8 +286,10 @@ class WorldsClassics(unittest.TestCase):
             correct = sum(s["accuracy"] for s in scores)
             brier = mean(s["brier_reward"] for s in scores)
             hybrid = [s["hybrid_log"] for s in scores if "hybrid_log" in s]
-            self.assertEqual(len(hybrid), 7)
-            line = f'| {names.get(key, key.title())} | {n}/24 | {correct:g}/21 | {brier:.4f} | {mean(hybrid):.4f} |'
+            tokens = rate("tokens", 1_000_000, agent, scores)
+            turns = rate("turns", 10, agent, scores)
+            line = (f'| {names.get(key, key.title())} | {n}/24 | {correct:g}/{len(shared)} | {brier:.4f} | '
+                    f'{mean(hybrid):.4f} | {tokens:.4f} | {turns:.4f} |')
             self.assertIn(line, readme.replace("−", "-"))
 
     def test_wrong_window_cannot_reveal_a_game(self):

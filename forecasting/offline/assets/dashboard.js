@@ -40,17 +40,20 @@ const toolName = r => r.model ? ({mcode:'MiniMax Code',dsh:'dsh',kimi:'Kimi Code
 const harness = r => [toolName(r),r.version].filter(Boolean).join(' ');
 const identity = r => model(r)+' · '+harness(r);
 const pairs = {overview:'评测总览',review:'单题复盘',trace:'ATIF 轨迹',judge:'裁判轨迹'};
-const fields = {accuracy:'首选命中率', brier_reward:'Brier Reward', hybrid_log:'Hybrid Log', rubric:'Rubric'};
-const score = (field,v) => field==='accuracy'?pct(v):field==='rubric'&&v!=null?+v.toFixed(1)+'/100':num(v);
-if(!runs.some(r=>r.metrics.rubric.n))board.y='accuracy';
+const fields=metricLabels(runs);
+const score=(field,v)=>field==='accuracy'?pct(v):field==='rubric'&&v!=null?+v.toFixed(1)+'/100':num(v);
+const count=v=>v==null?'—':v.toLocaleString();
+if(!fields.rubric)board.y=fields.token_efficiency?'token_efficiency':fields.turn_efficiency?'turn_efficiency':'accuracy';
 const t0 = runs[0], year = t0.dataset.match(/^worlds-(\d{4})-pickems$/);
 const classics = t0.dataset==='worlds-classics';
 const event = classics ? '全球总决赛 · 经典对局' : year ? year[1]+' 全球总决赛' : t0.dataset;
-const state = {page:'overview',run:0,q:0,tab:'task',step:0,tool:0,search:'',filter:'all',source:false,vote:0,common:false};
+const state = {page:'overview',run:0,q:0,tab:'task',step:0,tool:0,search:'',filter:'all',source:false,vote:0,
+  common:runs.filter(r=>r.model).length>1,category:''};
 const run = ()=>runs[state.run], question = ()=>run().cases[state.q];
 const select = (id,label,items,current,axis='') => `<label class="choice">${icon('down',14)}<select id="${id}" data-axis="${axis}" aria-label="${label}">${items.map(([k,v])=>`<option value="${k}" ${k===current?'selected':''}>${esc(v)}</option>`).join('')}</select></label>`;
 const agentSelect = () => select('agent','选择模型与 Harness',runs.map((r,i)=>[i,identity(r)]),state.run);
 function status(c) {
+  if(c.payment_required)return '<span class="badge">计费中断</span>';
   if(c.failure)return '<span class="badge miss">未交卷</span>';
   const a=c.rewards.accuracy;
   return a==null?'<span class="badge">待结算</span>':a===1?'<span class="badge hit">命中</span>':a>0?'<span class="badge">并列</span>':'<span class="badge miss">未命中</span>';
@@ -65,22 +68,38 @@ function versus(c,i) {
     ${side(b,q,true)}</div><div class="end"><b>${esc(short(c.winner))}</b>${status(c)}${icon('right',15)}</div></button>`;
 }
 function distribution(c) {
+  if(c.payment_required)return '<p class="empty">未计分 · 模型服务返回 HTTP 402。计费中断，不计为预测错误。</p>';
   if(c.failure)return `<p class="empty">未计分 · ${esc(c.failure)}<br>${c.call_limit?`已用完本题 ${c.call_limit} 次模型调用额度，后续请求返回 429。`:'本次运行未交回有效答卷。'}</p>`;
   const largest=ranked(c)[0][1]||1;
   return `<div class="distribution">${ranked(c).map(([name,v])=>`<div class="dist">${team(name)}<span class="track"><i class="${v===largest?'pick':''}" style="width:${100*v/largest}%"></i></span><b>${pct(v)}</b><span class="winner">${name===c.winner?icon('trophy',15):''}</span></div>`).join('')}</div>`;
 }
+function categoryFilter(){
+  const labels={series_winner:'系列赛胜者',game_winner:'单局胜者',series_length:'是否打满五局'};
+  if(!classics||!t0.cases.every(c=>Object.hasOwn(labels,c.category)))return '';
+  const items=[['','全部题型'],...Object.entries(labels)]
+    .map(([k,label])=>[k,label,t0.cases.filter(c=>!k||c.category===k).length])
+    .filter(([, ,count])=>count>0).map(([k,label,count])=>[k,label+' · '+count+' 题']);
+  return items.length>2?select('category','按题型比较',items,state.category):'';
+}
 function overview(){
-  const r=run(), all=r.cases.map((c,i)=>({c,i})), matches=all.filter(x=>duel(x.c)), multi=all.filter(x=>!duel(x.c));
+  const r=run(), all=r.cases.map((c,i)=>({c,i})).filter(x=>!state.category||x.c.category===state.category);
+  const matches=all.filter(x=>duel(x.c)), multi=all.filter(x=>!duel(x.c));
+  const interrupted=all.reduce((n,{i})=>n+runs.filter(row=>row.cases[i].payment_required).length,0);
   const settled=all.filter(({i})=>runs.some(row=>row.cases[i].winner!=null)).length, cutoff=new Set(all.map(x=>x.c.as_of));
   const matchCards=matches.length?`<section class="panel matches"><div class="row"><h3>${classics?'对局与局数':'系列赛胜负'}</h3><span class="muted">实际结果　 /　 命中情况</span></div>${matches.map(({c,i})=>versus(c,i)).join('')}</section>`:'';
   const fieldsMulti=multi.map(({c,i})=>`<button data-case="${i}" class="panel field"><span class="row"><strong>${esc(matchName(c))}概率</strong><span class="muted">${icon('trophy',14)} 实际结果 ${icon('right',14)}</span></span>${distribution(c)}</button>`).join('');
   return `<div class="hero wrap">
     <div><div class="eyebrow">${classics?'WORLDS　/　2024 + 2025':year?'WORLDS  '+year[1]+'　/　PICK’EM':'LEAGUE OF LEGENDS'}</div>
-      <h1>${esc(event)}</h1></div><div class="facts"><span>${icon("user")}${runs.length} 个 Agent</span><span>${icon('stack')}${all.length} 道题 · ${settled} 已结算</span>
-      <span>${icon('time')}${cutoff.size===1?'资料截至 '+esc(when(r.cases[0].as_of)):'多个预测时点'}</span></div>
+      <h1>${esc(event)}</h1></div><div class="facts"><span>${icon("user")}${runs.length} 个 Agent</span><span>${icon('stack')}${all.length} 道题 · ${settled} 题有评分</span>
+      <span>${icon('time')}${cutoff.size===1?'资料截至 '+esc(when(all[0].c.as_of)):'多个预测时点'}</span></div>
     </div>
     <div class="wrap dashboard"><div class="row heading"><h2>Agent 表现</h2><span class="muted">${r.reconstructed?'历史回放，仅供诊断':'按实际交卷时间记录'} </span></div>
-    ${runs.length>1?`<div class="row scope"><div class="toggle"><button id="scopeAll" data-scope="all" class="${!state.common?'on':''}">所有有效答卷</button><button id="scopeCommon" data-scope="common" class="${state.common?'on':''}">同题比较</button></div><span class="muted">${state.common?'每项仅比较所有配置都有分数的题':'未交卷不计入均值，逐项显示覆盖题数'}</span></div>`:''}
+    <div class="row scope">
+      ${runs.length>1?`<div class="toggle"><button id="scopeAll" data-scope="all" class="${!state.common?'on':''}">所有有效答卷</button><button id="scopeCommon" data-scope="common" class="${state.common?'on':''}">同题比较</button></div>
+      <span class="muted">${state.common?'每项仅比较所有配置都有分数的题':'未交卷不计入均值，逐项显示覆盖题数'}</span>`:''}
+      ${categoryFilter()}
+    </div>
+    ${interrupted?`<p class="billingNote">当前范围有 ${interrupted} 次作答遇到模型服务计费中断（HTTP 402）。这些记录不计分，交卷数受影响。</p>`:''}
     ${leaderboard()}
     <div class="row heading"><h2>逐题预测</h2>${agentSelect()}</div>
     <div class="panels ${matches.length&&multi.length?'both':''}">${matchCards}${fieldsMulti}</div>
@@ -123,12 +142,16 @@ function review(){
   const compare=runs.map((other,i)=>{
     const x=other.cases[state.q], v=ranked(x), tied=v.filter(z=>z[1]===v[0][1]).length;
     return `<button data-run="${i}" class="agentChoice ${state.run===i?'selected':''}"><span>${esc(model(other))}<small>${esc(harness(other))}</small></span>
-      <b>${x.failure?'未交卷':tied>1?'并列':esc(short(v[0][0]))}　${pct(v[0][1])}</b></button>`;
+      <b>${x.payment_required?'计费中断':x.failure?'未交卷':tied>1?'并列':esc(short(v[0][0]))}　${pct(v[0][1])}</b></button>`;
   }).join('');
   return `<div class="wrap">${toolbar(c)}<div class="columns">
     <aside class="panel prediction"><div class="row"><h3>提交概率</h3><span class="muted">${icon('trophy',15)} 实际结果</span></div>
       ${distribution(c)}
-      <div class="points">${Object.entries(fields).map(([k,v])=>`<div><small>${v}</small><b>${score(k,k==='rubric'?c.review?.rubric:c.rewards[k])}</b></div>`).join('')}</div>
+      <div class="points">${Object.entries(fields).map(([k,v])=>{
+        const unit=resources[k]?.unit;
+        return `<div><small>${v}</small><b>${score(k,valueFor(c,k))}</b>${unit?`<small>${count(c.usage?.[unit])} ${unit}</small>`:''}</div>`;
+      }).join('')}
+      ${c.usage?.tokens!=null?`<small class="caseUsage">输入 ${count(c.usage.input_tokens)} · 输出 ${count(c.usage.output_tokens)} tokens</small>`:''}</div>
       <h3>各配置首选</h3>${compare}
       <div class="meta">${c.failure?'结束时间':'交卷时间'}<br>${esc(when(c.submitted))} · ${c.before_cutoff?'窗口内':'窗口外'}</div>
       <button class="primary" data-action="trace" ${available(c)?'':'disabled'}>${icon('trace',18)} ${available(c)?'查看 ATIF 轨迹':'暂无 ATIF 轨迹'}</button>
@@ -224,6 +247,7 @@ function trace(){
     <div class="traceInfo row"><div class="facts">
       <span>${icon('time')} ${duration==null?'—':duration.toFixed(1)+' s'}</span>
       <span>模型请求 <b>${c.calls}</b></span><span>工具调用 <b>${calls.length}</b></span>
+      ${c.usage?`<span>Token <b>${count(c.usage.tokens)}</b></span><span>Turn <b>${count(c.usage.turns)}</b></span>`:''}
       <span>非零退出 <b>${calls.filter(x=>x.code).length}</b></span>
     </div><button data-action="result" class="quiet">查看最终交付 ${icon('right')}</button></div>
     <div class="columns"><aside class="panel timeline">
@@ -291,7 +315,7 @@ function judge(){
         <h3>盲审投票</h3><div class="meta">${pi?'同一份资料 · 三个独立 Pi 会话':'相同输入 · 三次独立请求 · 无工具调用'}</div>
         <div class="vote-list">${timeline}</div>
         <div class="row jtotal"><h3>逐项多数票</h3><strong>${review.rubric} / 100</strong></div>
-        <div class="meta">${split.some(Boolean)?'三票在 '+split.filter(Boolean).length+' 项上有分歧。':'三票判定完全一致。'}每项 20 分，引用不足两局时首项为零。</div>
+        <div class="meta">${split.some(Boolean)?'三票在 '+split.filter(Boolean).length+' 项上有分歧。':'三票判定完全一致。'}每项 20 分。${(review.min_game_ids??2)===2?'引用不足两局时首项为零。':''}</div>
         <button class="primary" data-action="allvotes">对照三票判定 ${icon('right')}</button>
       </aside>
       <article class="panel reading"><div class="row paperHead"><h3>${esc(judgeName(review))} · 第 ${i+1} 票</h3>${sourceToggle()}</div>
@@ -345,6 +369,11 @@ function describeCell(e){
 $('app').addEventListener('mouseover',describeCell);
 $('app').addEventListener('focusin',describeCell);
 $('app').addEventListener('change',e=>{
+  if(e.target.id==='category'){
+    state.category=e.target.value;
+    if(state.category&&question().category!==state.category)state.q=run().cases.findIndex(c=>c.category===state.category);
+    return refreshBoard('category');
+  }
   if(e.target.id==='sortBy')return sortBoard(e.target.value,e.target.id);
   if(e.target.dataset.axis){
     const axis=e.target.dataset.axis, other=axis==='x'?'y':'x';
@@ -368,6 +397,7 @@ $('app').addEventListener('click',async e=>{
   if(d.sort)return sortBoard(d.sort,el.id);
   if(d.case!=null){
     if(d.owner!=null)state.run=+d.owner;
+    if(d.compare!=null)state.run=+d.compare;
     state.q=+d.case;
     state.tab=d.owner!=null&&board.heat==='rubric'&&question().review?'votes':'task';
     location.hash='review';
@@ -405,9 +435,14 @@ $('rules').onclick=()=>{
   <p>${t0.reconstructed?'这批数据是赛后重建的历史回放，模型可能记得结果。仅用于诊断，不能据此给出正式排名。':'按实际交卷时间记录，尚未结算的题不计入赛果指标。'}</p>
   <h3>首选命中率</h3><p>实际结果是概率最高的选项时得 1 分。若有 k 个选项并列第一且包含胜者，得 1/k 分。均匀概率基线每题平分概率。</p>
   <h3>Brier Reward</h3><p>衡量预测概率与实际赛果的接近程度，越高越好。计算方式为 1 − ½ Σ (pᵢ − yᵢ)²。</p>
+  ${document.querySelector('.observations')?`<h3>同题观察</h3>
+  <p>固定比较所有 Agent 共同结算的有效答卷，排除均匀概率基线。任一 Agent 的首选出现并列时，该题单列为「含并列」。其他题按首选是否相同和是否命中分类。</p>
+  <p>最大概率差按同一题、同一选项的最高与最低预测概率计算。若有比赛分组，每次移除一场的全部题目，按剩余题目的平均 Brier Reward 重排。并列第一各记一次，结果仅反映这批题目的排名波动。</p>`:''}
   <h3>Hybrid Log</h3><p>真实赛果占 ${pct(t0.policy.lambda)}，隐藏的赛前市场分布占 ${pct(1-t0.policy.lambda)}。对数分数越接近零越好，没有可靠参考的题目留空。</p>
+  <h3>Token 与 Turn 效率</h3><p>只统计已结算且对应推理用量为正的题。将这些题的 Brier Reward 相加，除以总用量，再按每百万 Token 或每 10 Turn 换算，越高越好。各题用量不同，因此先汇总再计算比值。</p>
+  <p>一次成功的模型响应计为一个 Turn。Token 合计包含缓存读写、其他输入和输出，不含裁判用量。记录不全的项留空，另一项仍可独立计分。</p>
   <h3>Rubric</h3><p>只评任务要求的匿名简报。五项各 20 分，按三次盲审的逐项多数票计分。未经人工校准的裁判结果仅用于诊断。</p>
-  <h3>ATIF</h3><p>展示可观测的操作、工具结果和时间，轨迹长短不影响分数。默认按各配置的有效样本取均值。同题比较时，每个指标只计算所有配置均有该项分数的题。</p>`;
+  <h3>ATIF</h3><p>展示可观测的操作、工具结果和时间。ATIF 步数不计入 Turn。切换到同题比较时，每个指标只统计所有配置均有该项分数的题。</p>`;
   $('help').showModal();
 };
 $('export').innerHTML=icon('export')+'<span>导出结果</span>';

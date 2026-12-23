@@ -4,61 +4,60 @@
 
 In the [2025 Worlds final between KT and T1](datasets/offline/worlds-classics/questions/w2025-f-kt-t1-game3.question.json), KT led at 15 minutes in both opening games. The series was tied 1–1. Under Fearless Draft, both teams had to find new picks.
 
-Which part of KT’s early advantage could survive a new draft? Six agents had access to the same 161 games. **Three picked KT for Game 3. Three picked T1.** All six ran the same model.
+Could KT build that lead again without the same two jungle picks? An analyst can check which champions remain, look at both teams’ domestic games or test how often early leads turned into wins. Six agents can take six different paths through the same evidence.
 
 ## What we measure
 
-We evaluate each **model × harness** as an analyst. The harness is the software that lets the model inspect files, run code and submit its answer. A lucky guess can come with a bad argument. We score the forecast against the result and the argument against the evidence.
+We evaluate a **model × harness** as a League of Legends analyst. The harness lets a model read files, run code and submit its answer. We measure the probabilities against the result and, optionally, the argument against the evidence. We also track how many tokens and model calls the work took.
 
-[Worlds Classics](datasets/offline/worlds-classics/) reconstructs 24 questions from 14 knockout series across two World Championships. They cover series winners, Game 3 winners and whether a series goes the distance. The 21 tasks that require a brief each have [five grading criteria](datasets/offline/worlds-classics/private/w2025-f-kt-t1-game3.rubric.json).
+[Worlds Classics v2](datasets/offline/worlds-classics/) covers 14 knockout series across two World Championships. Its 24 questions ask who wins a series, who wins Game 3 or whether a series goes the distance. Each calls for a probability distribution and a short broadcast brief. The analyst chooses how to make the case. [See the KT–T1 task and rubric](docs/kt-t1-game3.html).
 
 ## How it works
 
 ![One frozen question, two independent evaluations](figures/benchmark-en.drawio.svg)
 
-1. **[Freeze the evidence](forecasting/offline/dataset.py).** Each question gets a read-only log of games available at its cutoff. The analyst cannot see the target outcome, market prices or grading criteria.
-2. **[Run the analyst](forecasting/native.py).** Harbor starts a fresh Docker sandbox for each question. The agent can run Python locally. Its only outside connection is an [inference gateway](forecasting/gateway/relay.py) that blocks web tools.
-3. **[Seal the submission](forecasting/offline/jobs.py).** Record the submission time and file hashes for `prediction.json` and, when required, `brief.md`. Two independent checks can now use the same answer.
+1. **[Freeze the evidence](forecasting/offline/dataset.py).** Each question gets 203–280 completed games, tournament patch notes and selected ranked observations. The packet excludes the target result, market prices and rubric.
+2. **[Run the analyst](forecasting/native.py).** Harbor starts a fresh Docker sandbox and session for every question. Python and shell are available. A local [gateway](forecasting/gateway/relay.py) relays model calls, blocks web tools and records usage.
+3. **[Seal the answer](forecasting/offline/jobs.py).** Keep the submission time and file hashes for `prediction.json` and `brief.md`. Contributors can publish a question before a match and settle those same files when the result arrives.
 
-| What gets checked | Who checks it | How it earns points |
-|---|---|---|
-| Forecast | [Harbor verifier](forecasting/offline/scoring.py) | Accuracy rewards the top pick. Brier Reward measures how close the probabilities came to the result. Where available, Hybrid Log weights the result and a frozen market distribution equally. |
-| Brief | [Three independent Pi sessions](forecasting/offline/review.py) using DeepSeek Flash by default | Judges quote the anonymous brief and can recompute statistics from the same game logs. They never see the outcome or prices. Each of five criteria earns 20 points with two or more votes. |
+| Evaluation | How it works |
+|---|---|
+| Forecast | A [Harbor verifier](forecasting/offline/scoring.py) checks the top pick and scores the probabilities with Brier Reward. Hybrid Log gives equal weight to the result and a hidden historical market distribution where available. |
+| Efficiency | The [gateway counters](forecasting/offline/usage.py) give Brier Reward earned per million tokens and per ten successful model calls. |
+| Optional brief review | [Three independent Pi sessions](forecasting/offline/review.py) use DeepSeek Flash by default. They can recompute the claims in the anonymous brief from the same evidence, without the outcome or market prices. Each of [five criteria](datasets/offline/worlds-classics/private/w2025-f-kt-t1-game3.rubric.json) earns 20 points by majority vote. |
 
-The [dashboard](forecasting/offline/report.py) shows both scores separately. Open an **ATIF** trace to replay the analyst’s or judge’s tool calls and see what they found.
-
-Models may remember historical results. Contributors can also publish a question before a match, seal forecasts and add the result later without rerunning the agents.
+The [offline dashboard](docs/protocol.md#compare-runs) lets you sort by any metric, filter by question type, compare forecasts side by side and replay tool calls through ATIF. Models may remember historical results even with isolated evidence.
 
 ## Leaderboard
 
-**DeepSeek Flash · Worlds Classics · December 2026**
+**DeepSeek Flash · Worlds Classics v2 · 23 December 2026 · Partial run**
 
-One run per harness. Accuracy and Brier Reward cover the **21 questions all six completed**. Hybrid Log covers the seven of those with market references. Higher is better.
+We attempted all 144 forecasts once. **103 were scored.** The API account ran out of credit, interrupting 35 attempts. Six others reached 40 calls without a valid submission. We skipped brief review. Submission counts reflect the interruption and cannot establish harness reliability.
 
-| Harness | Submitted | Correct | Brier Reward | Hybrid Log |
-|---|---:|---:|---:|---:|
-| Pi | 24/24 | 18/21 | 0.8314 | −0.5938 |
-| MiniMax Code | 24/24 | 18/21 | 0.8304 | −0.6096 |
-| Claude Code | 22/24 | 16/21 | 0.8248 | −0.6235 |
-| dsh | 24/24 | 17/21 | 0.8227 | −0.6079 |
-| Kimi Code | 24/24 | 16/21 | 0.8121 | −0.6586 |
-| Codex | 23/24 | 17/21 | 0.8030 | −0.6619 |
+The six harnesses share only **8 scored questions from 7 series**. Correct picks, Brier Reward and turn efficiency use those eight. Token efficiency uses seven with complete counters. Hybrid Log has only two eligible market references. Higher is better in each column.
 
-The [raw forecasts](docs/forecasts.csv) give the probability of the first option. Blank cells are failed submissions. Questions from the same series are correlated. Treat small gaps as tentative. The [offline dashboard](docs/protocol.md#compare-runs) lets you sort runs, plot any two scores and inspect individual forecasts.
+| Harness | Submitted | Correct | Brier Reward | Hybrid Log | Per 1M tokens | Per 10 turns |
+|---|---:|---:|---:|---:|---:|---:|
+| Pi | 20/24 | 7/8 | 0.8431 | −0.5914 | 1.5134 | 0.4651 |
+| Claude Code | 11/24 | 7/8 | 0.8355 | −0.6173 | 0.6226 | 0.2997 |
+| dsh | 16/24 | 7/8 | 0.8324 | −0.6289 | 1.1844 | 0.4136 |
+| MiniMax Code | 23/24 | 6/8 | 0.8263 | −0.5668 | 1.2037 | 0.4623 |
+| Codex | 11/24 | 6/8 | 0.8236 | −0.5981 | 0.5590 | 0.2734 |
+| Kimi Code | 22/24 | 6/8 | 0.8068 | −0.6408 | 0.9427 | 0.3753 |
+
+[Forecasts](docs/forecasts.csv) give the first option’s probability. Blank cells have no valid submission. [Usage](docs/usage.csv) lists trial status, tokens and turns. The efficiency columns show pooled Brier Reward per unit of usage. The [previous v1 leaderboard](https://github.com/nikuquwona/lol-competition-bench/blob/31c805d2fec6421ce6391ef2e5b7a35d79e958d9/README.md#leaderboard) had 21 shared questions and a different evidence packet.
 
 ## What surprised us
 
-- **Getting the series right can hide a blind spot.** Every agent picked Gen.G to win its series against HLE. All six were right. They also gave Gen.G 62–72% to win Game 3. HLE took that game.
-- **Confidence changes the ranking.** Claude Code picked one fewer winner than Codex but earned a higher Brier Reward. The size of a miss matters.
-- **A correct pick can rest on a false claim.** Pi picked BLG to beat WBG and got it right. Its brief cited two WBG comebacks. WBG actually led by [3,409](datasets/offline/worlds-classics/evidence/games.jsonl#L150) and [2,082](datasets/offline/worlds-classics/evidence/games.jsonl#L160) gold at 15 minutes. The log measures blue minus red. WBG played red both times.
+- **Everyone missed the length of the final.** All six gave KT–T1 a 35–45% chance of going five games. It went five. Five of the six correctly picked KT in Game 3.
+- **One series can change the leader.** LNG’s chances against WBG ranged from 38% to 56%. Remove that matchup and Claude Code takes the Brier lead from Pi. Pi stays first in the other six leave-one-series-out comparisons.
+- **Similar accuracy can take very different amounts of work.** Pi and Claude Code both picked seven of eight correctly. On the seven questions with complete counts, Pi used about 577,000 tokens per question and Claude Code used 1.39 million, including repeated cached context.
 
-### Can the judge catch it?
+### Can the judge catch a bad argument?
 
-An earlier judge called a 3,218-character brief empty. We now require a verbatim quote for each decision and give judges tools to check the game logs.
+In an **earlier v1 experiment**, Pi picked BLG to beat WBG correctly but cited two WBG comebacks. WBG had actually led by [3,409](datasets/offline/worlds-classics/evidence/games.jsonl#L150) and [2,082](datasets/offline/worlds-classics/evidence/games.jsonl#L160) gold at 15 minutes. The log measures blue minus red. WBG played red both times.
 
-We tried one **Kimi Code × K3.1 Pro** review per brief. It caught the WBG error and challenged MiniMax Code’s claim that every T1 player was behind early in Game 1 against KT. At 15 minutes [T1 trailed by 2,087 gold](datasets/offline/worlds-classics/evidence/games.jsonl#L339) but Gumayusi led his counterpart by 87. All three earlier votes had passed that evidence check.
-
-Three of 124 reviews timed out. On the **same 121 briefs**, the earlier model-only judge awarded **118** perfect scores by majority vote. Kimi Code awarded **78**. The model, tools and vote count all changed. A wider spread alone cannot establish better judging. Brief scores remain experimental until we compare them with human reviews.
+A Kimi Code × K3.1 Pro judge caught that mistake. On 121 shared briefs it awarded 78 perfect scores, compared with 118 from an earlier model-only panel. The model, tools and vote count all changed. Brief scores remain experimental pending human calibration.
 
 ## Run or contribute
 

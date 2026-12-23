@@ -10,32 +10,35 @@ uv pip install -r pyproject.toml
 ./bench run --store .work/uniform
 ```
 
-Set `DEEPSEEK_API_KEY` in your environment to run an analyst and blind judge on [Worlds Classics](../datasets/offline/worlds-classics/). This command consumes API credits for Codex and the three Pi votes on each brief. Both use DeepSeek Flash.
+Set `DEEPSEEK_API_KEY` in your environment to run a DeepSeek Flash analyst on [Worlds Classics v2](../datasets/offline/worlds-classics/). The example makes paid inference calls, keeps failed attempts visible and runs only the rule-based verifier. Review is optional and billed separately.
 
 ```sh
-./bench run --source datasets/offline/worlds-classics --store .work/classics --agent codex --judge
+./bench run --source datasets/offline/worlds-classics --store .work/codex \
+  --agent codex --model deepseek-flash --workers 3 --record-failures
 ```
 
-Open `dashboard.html` for scores, `ATIF.html` for analyst actions and `Judge.html` for each judge’s calls. These files live in the run directory and work offline.
+Open `dashboard.html` for scores and `ATIF.html` for analyst actions in the store. After a review, `Judge.html` shows the judge’s calls. The HTML files work offline.
 
 ## Compare runs
 
-Use stores with the same frozen questions and judge protocol. This command rebuilds the first store’s reports without calling any models.
+Repeat the run with a new store and agent name for each entrant. Compare only identical frozen questions and compatible judge policies. This command rebuilds the first store’s reports without calling any models.
 
 ```sh
 ./bench report --store .work/codex --compare .work/pi --compare .work/kimi
 ```
 
-Open `.work/codex/dashboard.html`. Click a column heading to sort or reverse the order. Missing scores stay last. **同题比较** restricts each metric to questions scored for every agent. The scatter plot uses each axis’s own question set.
+Open `.work/codex/dashboard.html`. Click a column heading to sort or reverse the order. Missing scores stay last. **同题比较** restricts each metric to questions scored for every agent. The scatter plot uses each axis’s own question set. Token and turn coverage can differ from forecast coverage when a response lacks usage data.
+
+Use the question-type selector to compare series picks, single-game picks or series length. It filters the ranking, plots and forecast list while preserving the original case numbers. **同题观察** compares the non-baseline entrants on their shared settled questions. Select the widest probability gap to inspect the forecasts side by side. The stability check removes one entire BO5 at a time and recomputes the Brier ranking on the remaining questions. Co-leaders each receive credit. This measures sensitivity to the matches included.
 
 Select an agent to compare mean confidence with observed accuracy in ten percentage point bins. The heatmap follows the table order and keeps the original question numbers. Select a cell to inspect the submission or its rubric votes.
 
 ## Lifecycle
 
-1. [冻结资料](../forecasting/offline/dataset.py) · Freeze the question, allowed games, rubric and optional market reference. Only the public question, game log and field guide enter the analyst's read-only evidence directory.
+1. [冻结资料](../forecasting/offline/dataset.py) · Freeze the question, allowed games, rubric and optional market reference. The analyst sees the public question, field guide and eligible games. Classics v2 also includes regional games, tournament patch notes and selected ranked observations. See the [source and timing rules](../datasets/offline/worlds-classics/README.md).
 2. [独立作答](../forecasting/native.py) · Each question runs in a separate Harbor trial. A local [gateway](../forecasting/gateway/relay.py) relays inference and blocks web tools. The sandbox has no external network. Calendar hints are suppressed where recognized, but model memory remains a limitation.
 3. [封存与结算](../forecasting/offline/jobs.py) · Seal the probability distribution and any required brief. Keep hashes and the actual submission time. Later, Harbor regrades the same files in a separate verifier. No outcome means no outcome score.
-4. [盲审](../forecasting/offline/review.py) · Three fresh Pi sessions use the same model and rubric. Each can examine all games available to the analyst and run Python. They receive the anonymized submission without the analyst trajectory, target outcome or prices. Invalid votes remain pending. Rerunning with the same configuration fills missing votes.
+4. [盲审](../forecasting/offline/review.py) · Optional. Three fresh Pi sessions use the same model and rubric. Each can examine all games available to the analyst and run Python. They receive the anonymized submission without the analyst trajectory, target outcome or prices. Invalid votes remain pending. Rerunning with the same configuration fills missing votes.
 
 ## 怎么算分 · Metrics
 
@@ -46,7 +49,21 @@ Let `p` be the submitted distribution, `y` the one-hot result and `R` the organi
 | 首选命中率 · Accuracy | A correct pick tied for first among k options earns 1/k. Otherwise it earns zero. |
 | Brier Reward | `1 − ½ Σᵢ (pᵢ − yᵢ)²` |
 | Hybrid Log | `½ Σᵢ (yᵢ + Rᵢ) ln qᵢ`, where `q` is `p` floored at 10⁻⁶ and renormalized. Omit if there is no eligible reference. |
-| 简报 · Rubric | Five task-specific checks. Each needs two votes and is worth 20 points. Each vote must quote the brief verbatim. The first check also requires at least two distinct, valid game IDs. |
+| 简报 · Rubric | Five task-specific checks. Each needs two votes and is worth 20 points. Each vote must quote the brief verbatim. In Classics v2, evidence can be located by a filter, a game or player identifier, or another reproducible method. Only legacy briefs retain the two-game-ID requirement. |
+| Token efficiency | `1,000,000 × Σ Brier Reward / Σ (input + output tokens)` |
+| Turn efficiency | `10 × Σ Brier Reward / Σ successful inference turns` |
+
+### Reading the efficiency scores
+
+For each efficiency metric, the reward and usage totals cover the same settled answers. Each metric requires its own usage counter. If a run earns 8 total Brier Reward in 2 million tokens and 100 turns, it earns 4 per million tokens and 0.8 per ten turns. A cheaper workflow can lead on efficiency and still make worse predictions. Check the submission count and Brier Reward alongside efficiency.
+
+The [Gateway accounting code](../forecasting/offline/usage.py) counts a completed successful inference as one turn, including a final response with no tools. Several tool calls in that response still count as one turn. It includes cached input tokens once and reasoning tokens already counted in the output. A missing or truncated counter makes that question’s token total unavailable. Failed trials are visible and may cost money, but have no reward and are excluded from both efficiency ratios. Token counts use no cache discount or price weighting.
+
+When a failed trial has an HTTP 402 in its local gateway journal, the dashboard labels the billing interruption separately. No provider error text or credentials enter the report. Archived stores without journals retain the original failure type.
+
+The [December run](https://github.com/nikuquwona/lol-competition-bench/tree/61838f6be7c80239fdd42336797a65ae3dac3468/datasets/offline/worlds-classics) used the v2 frozen inputs. We later clarified two private rubric examples about Swiss win rates and champion rotations. Neither change affected any analyst packet or rule-based score. Use that revision to reproduce the complete original freeze, including its private rubrics.
+
+### Interpretation
 
 The [mixed log reward](https://thinkingmachines.ai/news/training-a-scalable-forecasting-agent/) inspired Hybrid Log. Using historical market prices and equal weights is a choice made here. Report means and coverage per metric. Related questions share a series, so 24 questions do not represent 24 independent series. The judge has yet to be calibrated against human analysts.
 
@@ -58,10 +75,11 @@ Use a new store for each analyst. Keep the same source for forecasting and settl
 src=datasets/offline/worlds-classics
 run=.work/event
 ./bench forecast --source "$src" --store "$run" --agent codex
-./bench review --store "$run" --judge-case w2025-sf1-gen-kt-series
 # Add verified *.outcome.json files as results become available.
 ./bench settle --source "$src" --store "$run"
-./bench report --store "$run"
+
+# Optional paid review of one sealed brief, with no analyst rerun.
+./bench review --store "$run" --judge-case w2025-sf1-gen-kt-series
 ```
 
 - **选手** · `codex`, `claude`, `pi`, `kimi`, `mcode` (MiniMax Code) and `dsh` use `DEEPSEEK_API_KEY`. The default [`deepseek-flash`](https://api-docs.deepseek.com/quick_start/pricing/) alias follows the latest Flash release. `oracle` is the credential-free uniform baseline.

@@ -14,7 +14,7 @@ from forecasting.offline.dataset import digest
 from forecasting.offline.jobs import sealed
 from forecasting.offline.review import aggregate
 from forecasting.offline.scoring import read_submission
-from forecasting.offline.usage import efficiency
+from forecasting.offline.usage import efficiency, payment_required
 
 
 ASSETS = Path(__file__).with_name("assets")
@@ -135,12 +135,13 @@ def collect(root, judge_harness=None):
         review = reviews / key / "result.json"
         result = scores.get("items", {}).get(key) or {}
         failure = receipt.get("failure")
+        billing = bool(failure) and payment_required(root / "wire" / key / "model-context.jsonl")
         cases.append(dict(id=key, event=q["event"], domain=meta["domain"], as_of=q["as_of"],
                           task_group=meta.get("task_group"), category=meta.get("category"), phase=meta.get("phase"),
                           cutoff=q["cutoff"], submitted=receipt["submitted_at"],
                           before_cutoff=receipt["before_cutoff"], needs_brief=meta["needs_brief"],
                           instruction=(bundle / "instruction.md").read_text(),
-                          failure=failure, call_limit=receipt.get("call_limit"), options=q["options"],
+                          failure=failure, payment_required=billing, call_limit=receipt.get("call_limit"), options=q["options"],
                           probabilities=None if failure else read_submission(app / "prediction.json", q)["probabilities"],
                           brief=(app / "brief.md").read_text() if meta["needs_brief"] and not failure else None,
                           review=load(review) if review.is_file() else None,
