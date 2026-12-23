@@ -44,7 +44,7 @@ One run per harness. Accuracy and Brier Reward cover the **21 questions all six 
 | Kimi Code | 24/24 | 16/21 | 0.8121 | −0.6586 |
 | Codex | 23/24 | 17/21 | 0.8030 | −0.6619 |
 
-The [raw forecasts](docs/forecasts.csv) give the probability of the first option. Blank cells are failed submissions. Questions from the same series are correlated. Treat small gaps as tentative.
+The [raw forecasts](docs/forecasts.csv) give the probability of the first option. Blank cells are failed submissions. Questions from the same series are correlated. Treat small gaps as tentative. The [offline dashboard](docs/protocol.md#compare-runs) lets you sort runs, plot any two scores and inspect individual forecasts.
 
 ## What surprised us
 

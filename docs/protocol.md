@@ -18,6 +18,18 @@ Set `DEEPSEEK_API_KEY` in your environment to run an analyst and blind judge on 
 
 Open `dashboard.html` for scores, `ATIF.html` for analyst actions and `Judge.html` for each judge’s calls. These files live in the run directory and work offline.
 
+## Compare runs
+
+Use stores with the same frozen questions and judge protocol. This command rebuilds the first store’s reports without calling any models.
+
+```sh
+./bench report --store .work/codex --compare .work/pi --compare .work/kimi
+```
+
+Open `.work/codex/dashboard.html`. Click a column heading to sort or reverse the order. Missing scores stay last. **同题比较** restricts each metric to questions scored for every agent. The scatter plot uses each axis’s own question set.
+
+Select an agent to compare mean confidence with observed accuracy in ten percentage point bins. The heatmap follows the table order and keeps the original question numbers. Select a cell to inspect the submission or its rubric votes.
+
 ## Lifecycle
 
 1. [冻结资料](../forecasting/offline/dataset.py) · Freeze the question, allowed games, rubric and optional market reference. Only the public question, game log and field guide enter the analyst's read-only evidence directory.
@@ -55,7 +67,7 @@ run=.work/event
 - **选手** · `codex`, `claude`, `pi`, `kimi`, `mcode` (MiniMax Code) and `dsh` use `DEEPSEEK_API_KEY`. The default [`deepseek-flash`](https://api-docs.deepseek.com/quick_start/pricing/) alias follows the latest Flash release. `oracle` is the credential-free uniform baseline.
 - **裁判** · `run --judge` or `review` uses Pi with Flash. To select a pinned free model use `--judge openrouter/<vendor>/<model>:free` and `OPENROUTER_API_KEY`. Free trials run serially with no paid fallback. One vote may make several requests.
 - **恢复** · If Harbor finished but sealing was interrupted, run `./bench seal --store "$run"`. Add `--record-failures` to retain failed trials without scoring them. A missing trial still blocks sealing.
-- **对比** · `report --compare <other-store>` requires identical frozen questions. Pi reviews live under `reviews-pi/`. Use `report --judge-harness direct` to read earlier `reviews/` without mixing the two judge protocols.
+- **对比** · Pi reviews live under `reviews-pi/`. Use `report --judge-harness direct` to read earlier `reviews/` without mixing the two judge protocols.
 - **回放** · HTML reports show observable actions from [ATIF](https://github.com/harbor-framework/harbor/blob/main/rfcs/0001-trajectory-format.md). [Local converters](../forecasting/offline/trajectories.py) handle MiniMax Code and dsh. Raw gateway logs under `wire/` are private, may be truncated and are excluded from reports. Review all text before sharing.
 
 [示例题与评分试算](kt-t1-game3.html) · [Harbor 执行细节](harbor-flow.html) · [架构源图](analyst-architecture.drawio) · [代码时序图](harbor-sequence.drawio) · [对照实验设计](tinkerbench.md)

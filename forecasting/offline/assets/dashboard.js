@@ -19,7 +19,7 @@ const paths = {
   stack:'M2 7l10-5 10 5-10 5z M2 12l10 5 10-5 M2 17l10 5 10-5',
   trophy:'M6 3h12v5c0 5-3 7-6 7s-6-2-6-7z M6 5H2c0 5 2 7 5 7 M18 5h4c0 5-2 7-5 7 M12 15v5 M7 21h10',
   right:'M9 5l7 7-7 7', left:'M15 5l-7 7 7 7', down:'M5 9l7 7 7-7', close:'M5 5l14 14 M5 19 19 5',
-  check:'M4 12l5 5L20 6', sort:'M12 3v18 M5 14l7 7 7-7', user:'M12 13a5 5 0 1 0 0-10 5 5 0 1 0 0 10 M3 21q2-6 9-6t9 6',
+  sortable:'M8 9l4-4 4 4M8 15l4 4 4-4', check:'M4 12l5 5L20 6', sort:'M12 3v18 M5 14l7 7 7-7', user:'M12 13a5 5 0 1 0 0-10 5 5 0 1 0 0 10 M3 21q2-6 9-6t9 6',
   search:'M17 10a7 7 0 1 0-14 0 7 7 0 1 0 14 0 M16 16l5 5',
   copy:'M9 9h12v12H9z M15 6V3H3v12h3', play:'M6 3l14 9-14 9z',
   bars:'M4 20v-6h3v6z M10.5 20V4h3v16z M17 20V9h3v11z',
@@ -36,41 +36,24 @@ const ranked = c => options(c).sort((a,b)=>b[1]-a[1]);
 const duel = c => options(c).length === 2;
 const matchName = c => classics ? c.event : duel(c) ? options(c).map(([k])=>short(k)).join(' vs ') : c.domain==='tournament' ? '八强夺冠' : c.event;
 const model = r => r.model==='deepseek-flash' ? 'DeepSeek Flash' : (r.model || '均匀概率');
-const harness = r => r.model ? [({mcode:'MiniMax Code',dsh:'dsh',kimi:'Kimi Code',claude:'Claude Code'})[r.harness]||r.harness.charAt(0).toUpperCase()+r.harness.slice(1),r.version].filter(Boolean).join(' ') : 'Oracle';
+const toolName = r => r.model ? ({mcode:'MiniMax Code',dsh:'dsh',kimi:'Kimi Code',claude:'Claude Code'})[r.harness]||r.harness.charAt(0).toUpperCase()+r.harness.slice(1) : 'Oracle';
+const harness = r => [toolName(r),r.version].filter(Boolean).join(' ');
 const identity = r => model(r)+' · '+harness(r);
 const pairs = {overview:'评测总览',review:'单题复盘',trace:'ATIF 轨迹',judge:'裁判轨迹'};
 const fields = {accuracy:'首选命中率', brier_reward:'Brier Reward', hybrid_log:'Hybrid Log', rubric:'Rubric'};
 const score = (field,v) => field==='accuracy'?pct(v):field==='rubric'&&v!=null?+v.toFixed(1)+'/100':num(v);
+if(!runs.some(r=>r.metrics.rubric.n))board.y='accuracy';
 const t0 = runs[0], year = t0.dataset.match(/^worlds-(\d{4})-pickems$/);
 const classics = t0.dataset==='worlds-classics';
 const event = classics ? '全球总决赛 · 经典对局' : year ? year[1]+' 全球总决赛' : t0.dataset;
 const state = {page:'overview',run:0,q:0,tab:'task',step:0,tool:0,search:'',filter:'all',source:false,vote:0,common:false};
 const run = ()=>runs[state.run], question = ()=>run().cases[state.q];
-const select = (id,label,items,current) => `<label class="choice">${icon('down',14)}<select id="${id}" aria-label="${label}">${items.map(([k,v])=>`<option value="${k}" ${k===current?'selected':''}>${esc(v)}</option>`).join('')}</select></label>`;
+const select = (id,label,items,current,axis='') => `<label class="choice">${icon('down',14)}<select id="${id}" data-axis="${axis}" aria-label="${label}">${items.map(([k,v])=>`<option value="${k}" ${k===current?'selected':''}>${esc(v)}</option>`).join('')}</select></label>`;
 const agentSelect = () => select('agent','选择模型与 Harness',runs.map((r,i)=>[i,identity(r)]),state.run);
 function status(c) {
   if(c.failure)return '<span class="badge miss">未交卷</span>';
   const a=c.rewards.accuracy;
   return a==null?'<span class="badge">待结算</span>':a===1?'<span class="badge hit">命中</span>':a>0?'<span class="badge">并列</span>':'<span class="badge miss">未命中</span>';
-}
-const valueFor=(c,k)=>k==='rubric'?c.review?.rubric:c.rewards[k];
-function metric(r,k){
-  if(!state.common)return r.metrics[k];
-  const xs=r.cases.filter((_,i)=>runs.every(x=>valueFor(x.cases[i],k)!=null)).map(c=>valueFor(c,k));
-  return {n:xs.length,mean:xs.length?xs.reduce((a,b)=>a+b,0)/xs.length:null};
-}
-function leaderboard(r,i) {
-  const baseline=!r.model, n=r.cases.length;
-  const cells=Object.keys(fields).map(k=>{
-    const m=metric(r,k);
-    const samples=x=>x.cases.map(c=>k==='rubric'?!!c.review:c.rewards[k]!=null).join();
-    const same=runs.filter(other=>m.mean!=null && samples(other)===samples(r));
-    const lead=k!=='rubric' && m.n && (state.common||same.length===runs.length) && runs.length>1 && runs.every(other=>other===r||metric(other,k).mean<m.mean);
-    return `<td data-label="${k==='brier_reward'?'Brier':fields[k]}" class="number ${lead?'lead':''}">${score(k,m.mean)}<span class="tiny">${m.n} 题${k==='rubric'?' · 未校准':''}</span></td>`;
-  }).join('');
-  return `<tr data-agent="${i}" class="${state.run===i?'active':''}">
-    <td><button class="identity" aria-pressed="${state.run===i}"><span class="mark ${baseline?'base':''}">${icon(baseline?'bars':'trace',21)}</span><b>${esc(model(r))}</b>${baseline?'<span class="badge">基线</span>':''}</button></td>
-    <td class="engine">${esc(harness(r))}<div class="muted">交卷 ${r.cases.filter(c=>!c.failure).length} / ${n}</div></td>${cells}<td>${r.cases.filter(available).length} / ${n}</td></tr>`;
 }
 function versus(c,i) {
   const [[a,p],[b,q]]=options(c);
@@ -88,20 +71,17 @@ function distribution(c) {
 }
 function overview(){
   const r=run(), all=r.cases.map((c,i)=>({c,i})), matches=all.filter(x=>duel(x.c)), multi=all.filter(x=>!duel(x.c));
-  const settled=all.filter(x=>x.c.winner).length, cutoff=new Set(all.map(x=>x.c.as_of));
-  const metricHead=Object.entries(fields).map(([k,v])=>`<th>${v}<small>${k==='rubric'?'分析简报':k==='hybrid_log'?'含市场参考':'已结算'}</small></th>`).join('');
-  const board=`<section class="panel board"><div class="scroll"><table><thead><tr><th>模型</th><th>Harness</th>${metricHead}<th>ATIF<small>轨迹覆盖</small></th></tr></thead>
-    <tbody>${runs.map(leaderboard).join('')}</tbody></table></div></section>`;
+  const settled=all.filter(({i})=>runs.some(row=>row.cases[i].winner!=null)).length, cutoff=new Set(all.map(x=>x.c.as_of));
   const matchCards=matches.length?`<section class="panel matches"><div class="row"><h3>${classics?'对局与局数':'系列赛胜负'}</h3><span class="muted">实际结果　 /　 命中情况</span></div>${matches.map(({c,i})=>versus(c,i)).join('')}</section>`:'';
   const fieldsMulti=multi.map(({c,i})=>`<button data-case="${i}" class="panel field"><span class="row"><strong>${esc(matchName(c))}概率</strong><span class="muted">${icon('trophy',14)} 实际结果 ${icon('right',14)}</span></span>${distribution(c)}</button>`).join('');
-  return `<div class="hero"><div class="wrap"><div class="illustration">${$('art').innerHTML}</div>
-    <div class="heroText"><div class="eyebrow"><i></i>${classics?'WORLDS　/　2024 + 2025':year?'WORLDS  '+year[1]+'　/　PICK’EM':'LEAGUE OF LEGENDS'}</div>
-      <h1>${esc(event)}</h1><div class="facts"><span>${icon('stack')}${all.length} 道题 · ${settled} 已结算</span>
+  return `<div class="hero wrap">
+    <div><div class="eyebrow">${classics?'WORLDS　/　2024 + 2025':year?'WORLDS  '+year[1]+'　/　PICK’EM':'LEAGUE OF LEGENDS'}</div>
+      <h1>${esc(event)}</h1></div><div class="facts"><span>${icon("user")}${runs.length} 个 Agent</span><span>${icon('stack')}${all.length} 道题 · ${settled} 已结算</span>
       <span>${icon('time')}${cutoff.size===1?'资料截至 '+esc(when(r.cases[0].as_of)):'多个预测时点'}</span></div>
-    </div></div></div>
+    </div>
     <div class="wrap dashboard"><div class="row heading"><h2>Agent 表现</h2><span class="muted">${r.reconstructed?'历史回放，仅供诊断':'按实际交卷时间记录'} </span></div>
-    ${runs.length>1?`<div class="row scope"><div class="toggle"><button data-scope="all" class="${!state.common?'on':''}">所有有效答卷</button><button data-scope="common" class="${state.common?'on':''}">同题比较</button></div><span class="muted">${state.common?'每项仅比较所有配置都有分数的题':'未交卷不计入均值，逐项显示覆盖题数'}</span></div>`:''}
-    ${board}
+    ${runs.length>1?`<div class="row scope"><div class="toggle"><button id="scopeAll" data-scope="all" class="${!state.common?'on':''}">所有有效答卷</button><button id="scopeCommon" data-scope="common" class="${state.common?'on':''}">同题比较</button></div><span class="muted">${state.common?'每项仅比较所有配置都有分数的题':'未交卷不计入均值，逐项显示覆盖题数'}</span></div>`:''}
+    ${leaderboard()}
     <div class="row heading"><h2>逐题预测</h2>${agentSelect()}</div>
     <div class="panels ${matches.length&&multi.length?'both':''}">${matchCards}${fieldsMulti}</div>
     <div class="foot">${classics?"同一场比赛的多道题彼此相关，汇总按题平均。":""}首选概率以亮色显示。并列命中按选项数平分，缺失参考的题目不计 Hybrid Log。</div></div>`;
@@ -359,7 +339,19 @@ function move(by){
   const rows=rowsFor(question().trace), next=rows[rows.findIndex(s=>s.id===state.step)+by];
   if(next){state.step=next.id;state.tool=0;tracePanels()}
 }
+function describeCell(e){
+  if(e.target.dataset.owner!=null)$('cellHint').textContent=e.target.getAttribute('aria-label');
+}
+$('app').addEventListener('mouseover',describeCell);
+$('app').addEventListener('focusin',describeCell);
 $('app').addEventListener('change',e=>{
+  if(e.target.id==='sortBy')return sortBoard(e.target.value,e.target.id);
+  if(e.target.dataset.axis){
+    const axis=e.target.dataset.axis, other=axis==='x'?'y':'x';
+    if(axis!=='heat' && board[other]===e.target.value)board[other]=board[axis];
+    board[axis]=e.target.value;
+    return refreshBoard(e.target.id);
+  }
   if(e.target.id==='agent')state.run=+e.target.value;
   else if(e.target.id==='question')state.q=+e.target.value;
   else return;
@@ -373,9 +365,15 @@ $('app').addEventListener('click',async e=>{
   if(!el)return;
   const d=el.closest('tr[data-agent]')?.dataset||el.dataset;
   if(d.agent!=null||d.run!=null){state.run=Number(d.agent??d.run);reset();draw()}
-  if(d.case!=null){state.q=+d.case;state.tab='task';location.hash='review'}
+  if(d.sort)return sortBoard(d.sort,el.id);
+  if(d.case!=null){
+    if(d.owner!=null)state.run=+d.owner;
+    state.q=+d.case;
+    state.tab=d.owner!=null&&board.heat==='rubric'&&question().review?'votes':'task';
+    location.hash='review';
+  }
   if(d.vote!=null){state.vote=+d.vote;draw()}
-  if(d.scope){state.common=d.scope==='common';draw()}
+  if(d.scope){state.common=d.scope==='common';refreshBoard(el.id)}
   if(d.action==='allvotes'){state.tab='votes';location.hash='review'}
   if(d.tab){state.tab=d.tab;state.source=false;draw()}
   if(d.action==='highlight'){reset();state.step=question().trace.highlight;draw()}

@@ -198,7 +198,7 @@ def report(root, compare=(), judge_harness=None):
                 for vote in sample:
                     vote["html"] = prose(vote["reason"])
     template = (ASSETS / "dashboard.html").read_text()
-    for name in ("dashboard.css", "dashboard.js", "trophy.svg"):
+    for name in ("dashboard.css", "leaderboard.js", "dashboard.js"):
         template = template.replace("{{" + name + "}}", (ASSETS / name).read_text())
     page = template.replace("__RUNS__", safe_json(runs))
     output = root / "dashboard.html"
