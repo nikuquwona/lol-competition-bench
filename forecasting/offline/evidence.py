@@ -3,7 +3,7 @@ from datetime import timedelta
 import json
 import re
 
-from forecasting.core import stamp
+from forecasting.core import stamp, write_once
 from forecasting.offline.scoring import unique
 
 FIELDS = set("series n patch bo series_time replay_published blue red blue_win blue_gd15 bp players id".split())
@@ -17,6 +17,9 @@ DRAFT = {
 }
 # Only applies to reconstructed scoreboards, never a claim about provider upload time.
 BUFFER = timedelta(minutes=3)
+REGIONS = {"LCK", "LPL", "LCS", "LEC", "LCP"}
+SUPPLEMENTS = ("regional.jsonl", "ranked.jsonl", "patches.jsonl")
+PUBLIC_EXTRAS = ("regional.jsonl", "ranked.jsonl", "patch.json")
 
 
 def check_lineups(row):
@@ -37,7 +40,7 @@ def check_lineups(row):
             raise ValueError(f"{row['id']}: {side} lineup disagrees with positions or picks")
 
 
-def read_log(path, pools):
+def read_log(path, pools, *, regional=False):
     """Check the pinned schema before selecting any games. Never export raw provider fields."""
     logs = {p: [] for p in pools}
     seen = set()
@@ -49,7 +52,8 @@ def read_log(path, pools):
                 or set(row) != GAME or row["id"] != f"{row['series']}-G{row['n']}"
                 or type(row["duration"]) != int or row["duration"] <= 0
                 or row["blue"] == row["red"] or type(row["blue_win"]) != bool
-                or row["stage"] != "MSI" and row["patch"] != pools[pool]["patch"]
+                or (row["stage"] in REGIONS) != regional
+                or not regional and row["stage"] != "MSI" and row["patch"] != pools[pool]["patch"]
                 or any(set(p) != PLAYER for p in row["players"])
                 or set(row["stats"]) != {"blue", "red"} or any(set(s) != SIDE for s in row["stats"].values())):
             raise ValueError("Invalid or duplicate game in match log")
@@ -114,11 +118,55 @@ def read_snapshot(path):
     return max(available), games
 
 
-def write_games(bundle, games):
+def write_games(bundle, games, filename="games.jsonl"):
     ids = set()
-    with (bundle / "games.jsonl").open("x") as out:
+    with (bundle / filename).open("x") as out:
         for game in games:
             if game["id"] in ids:
                 raise ValueError("Ambiguous public game ID")
             ids.add(game["id"])
             out.write(json.dumps(game, ensure_ascii=False, separators=(",", ":")) + "\n")
+
+
+def read_supplements(folder, pools):
+    regional = read_log(folder / "regional.jsonl", pools, regional=True)
+    ranked, patches, samples = [], {}, {}
+    fields = set("id server team player scope wins losses tier lp champions".split())
+    for filename in ("patches.jsonl", "ranked.jsonl"):
+        for line in (folder / filename).read_text().splitlines():
+            row = json.loads(line, object_pairs_hook=unique)
+            pool, source = row.pop("pool"), row.pop("source")
+            when = stamp(row.pop("published_at"))
+            if pool not in pools or not source.startswith("https://"):
+                raise ValueError("Missing evidence provenance")
+            if filename == "patches.jsonl":
+                if (pool in patches or set(row) != {"patch", "changes"} or row["patch"] != pools[pool]["patch"]
+                        or not row["changes"] or not all(isinstance(x, str) for x in row["changes"])):
+                    raise ValueError("Invalid tournament patch")
+                patches[pool] = when, row
+            else:
+                if (set(row) != fields or not re.fullmatch(r"R\d+", row["id"])
+                        or any(set(x) != {"name", "games", "wins"} for x in row["champions"])):
+                    raise ValueError("Invalid ranked observation")
+                # Two players may appear in the same selected replay.
+                row["sample"] = samples.setdefault(source, f"SRC{len(samples)+1}")
+                ranked.append((pool, when, row))
+    return regional, patches, ranked
+
+
+def write_supplements(bundle, supplements, item, q, games):
+    regional, patches, ranked = supplements
+    pool, teams, cutoff = item["pool"], set(item["teams"]), stamp(q["as_of"])
+    when, patch = patches[pool]
+    if when > cutoff:
+        raise ValueError("Patch notes unavailable at cutoff")
+    write_once(bundle / "patch.json", patch)
+    league_games = [g for at, g in regional[pool]
+                    if at <= cutoff and teams.intersection((g["blue"], g["red"]))]
+    if not all(any(t in (g["blue"], g["red"]) for g in league_games) for t in teams):
+        raise ValueError("Missing regional games for a team")
+    write_games(bundle, league_games, "regional.jsonl")
+    roster = {(g[p["side"]], p["name"]) for g in games if g["stage"] != "MSI" for p in g["players"]}
+    records = [dict(row, age_days=(cutoff-at).days) for season, at, row in ranked
+               if season == pool and at <= cutoff and row["team"] in teams and (row["team"], row["player"]) in roster]
+    write_games(bundle, records, "ranked.jsonl")

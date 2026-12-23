@@ -6,7 +6,10 @@ import shutil
 
 from forecasting.core import ID, load, question, stamp, write_once
 from forecasting.native import configure_native, ROOT
-from forecasting.offline.evidence import read_snapshot, read_log, select_games, strip_calendar, write_games
+from forecasting.offline.evidence import (
+    PUBLIC_EXTRAS, SUPPLEMENTS, read_snapshot, read_log, read_supplements,
+    select_games, strip_calendar, write_games, write_supplements,
+)
 from forecasting.offline.scoring import market, read_submission
 
 
@@ -27,8 +30,10 @@ def public_question(q):
                 resolution_rule=strip_calendar(q["resolution_rule"]))
 
 
-def instruction(q, brief, context=""):
+def instruction(q, brief, context="", *, supplements=False):
     visible = public_question(q)
+    guide = ("资料位于只读目录 `/evidence/`。请查看 `README.md`，可自行查阅国际赛、赛区联赛、选手排位样本和版本改动。"
+             if supplements else "请以 `/evidence/games.jsonl` 中的对局和 `/evidence/README.md` 中的说明为依据。")
     text = f"""# 英雄联盟职业赛事预测
 
 {visible['question']}
@@ -38,14 +43,18 @@ def instruction(q, brief, context=""):
 
 ## 对局资料
 
-请以 `/evidence/games.jsonl` 中的对局和 `/evidence/README.md` 中的说明为依据，可用 Python 或 shell 自行分析。
-具体赛事事实只取自提供的材料。可以运用游戏知识解释数据，信息不足时请体现不确定性。
+{guide}
+具体赛事事实只取自提供的材料。可以运用游戏知识解释数据，也可以用 Python 或 shell 分析。
 
 ## 提交
 
 将概率分布写入 `/app/prediction.json`。顶层只含 `probabilities`，键与 `/evidence/question.json` 的 `options` 一致，每项为 0 到 1 的数字，总和为 1。
 """
-    if brief:
+    if brief is True:
+        text += """
+请在 `/app/brief.md` 写一份给解说团队的简短分析，说明你为什么给出这个概率。角度和写法自选，让读者能在材料中核对关键依据即可。
+"""
+    elif brief:
         text += f"""
 ## 解说短评
 
@@ -91,7 +100,9 @@ def stage_task(task, bundle, artifacts, *, metadata=None, submission=None):
     if metadata:
         config += "\n[metadata]\n" + "".join(f"{k} = {json.dumps(v)}\n" for k, v in metadata.items())
     (task / "task.toml").write_text(config)
-    for name in ("games.jsonl", "README.md"):
+    for name in ("games.jsonl", "README.md", *PUBLIC_EXTRAS):
+        if name in PUBLIC_EXTRAS and not (bundle / name).exists():
+            continue
         shutil.copyfile(bundle / name, data / name)
     write_once(data / "question.json", public_question(q))
     if submission:
@@ -125,7 +136,8 @@ def build_task(task, bundle, *, harness="oracle", model=None, settlement=None):
     write_once(tests / "settlement.json", settlement or dict(outcome=None, reference=None, **POLICY))
     (tests / "test.sh").write_text("#!/bin/sh\nset -eu\npython3 /tests/scoring.py\n")
     oracle = Path(__file__).with_name("oracle.sh").read_text()
-    (task / "solution/solve.sh").write_text(oracle.replace("NEEDS_BRIEF", str(brief)))
+    public = sorted(p.name for p in (env / "data").iterdir())
+    (task / "solution/solve.sh").write_text(oracle.replace("NEEDS_BRIEF", str(brief)).replace("FILES", repr(public)))
     for f in [tests / "test.sh", task / "solution/solve.sh"]:
         f.chmod(0o755)
 
@@ -139,11 +151,15 @@ def freeze(source, root, harness, model):
     games = source / "evidence/games.jsonl"
     if digest(games) != catalog["evidence_sha256"]:
         raise ValueError("Evidence digest changed")
-    logs = None
+    logs = extras = None
     if catalog.get("evidence_format") == "match-log-v1":
         if not catalog["reconstructed"]:
             raise ValueError("Match logs require a reconstructed release")
         logs = read_log(games, catalog["pools"])
+        if "supplements" in catalog:
+            if {f: digest(games.parent / f) for f in SUPPLEMENTS} != catalog["supplements"]:
+                raise ValueError("Supplementary evidence digest changed")
+            extras = read_supplements(games.parent, catalog["pools"])
     elif "evidence_format" in catalog:
         raise ValueError("Unknown evidence format")
     else:
@@ -176,8 +192,10 @@ def freeze(source, root, harness, model):
                    phase=q["dimensions"]["phase"], category=q["category"], snapshot=catalog["snapshot"],
                    needs_brief=bool(item.get("brief"))))
         write_games(bundle, rows)
+        if extras:
+            write_supplements(bundle, extras, item, q, rows)
         shutil.copyfile(source / "evidence/README.md", bundle / "README.md")
-        (bundle / "instruction.md").write_text(instruction(q, item.get("brief"), context))
+        (bundle / "instruction.md").write_text(instruction(q, item.get("brief"), context, supplements=bool(extras)))
         if item.get("brief"):
             rubric = load(source / "private" / (slug + ".rubric.json"))
             rules = rubric["criteria"]
@@ -194,5 +212,9 @@ def freeze(source, root, harness, model):
         task = root / "tasks" / key
         build_task(task, bundle, harness=harness, model=model)
         items[key] = dict(slug=slug, origin=q["source"], frozen=hashes(bundle), task=hashes(task))
-    return dict(dataset=dataset, snapshot=catalog["snapshot"], reconstructed=catalog["reconstructed"],
+    open_brief = {t["brief"] is True for t in catalog["tasks"] if t.get("brief")}
+    if len(open_brief) > 1:
+        raise ValueError("Do not mix open briefs with fixed citation requirements")
+    return dict(dataset=dataset, snapshot=catalog["snapshot"], min_game_ids=0 if True in open_brief else 2,
+                reconstructed=catalog["reconstructed"],
                 policy=POLICY, harness=harness, model=model, items=items)

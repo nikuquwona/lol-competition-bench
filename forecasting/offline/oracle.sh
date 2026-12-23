@@ -5,7 +5,7 @@ python3 - <<'PY'
 import json
 from pathlib import Path
 assert {p.name for p in Path('/sys/class/net').iterdir()} == {'lo'}
-assert {p.name for p in Path('/evidence').iterdir()} == {'question.json', 'games.jsonl', 'README.md'}
+assert sorted(p.name for p in Path('/evidence').iterdir()) == FILES
 assert not Path('/tests/settlement.json').exists()
 opts = json.loads(Path('/evidence/question.json').read_text())['options']
 Path('/app/prediction.json').write_text(json.dumps({'probabilities': dict.fromkeys(opts, 1 / len(opts))}))

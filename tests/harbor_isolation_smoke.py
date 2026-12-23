@@ -25,7 +25,8 @@ def main(root):
     for key in keys:
         task = (root / "tasks" / key).rename(root / "pair" / key)
         expected[key] = hashes(task / "environment/data")
-        assert set(expected[key]) == {"games.jsonl", "README.md", "question.json"}
+        assert set(expected[key]) == {"games.jsonl", "README.md", "question.json",
+                                      "regional.jsonl", "ranked.jsonl", "patch.json"}
         (root / "wire" / key).mkdir(parents=True)
         with (task / "instruction.md").open("a") as prompt:
             prompt.write("\n" + markers[key] + "\n")
@@ -38,7 +39,7 @@ def main(root):
         env["BENCH_FIXTURE_COMMAND"] = (
             "test ! -e /app/brief.md && test ! -e /private-wire && "
             "test ! -w /evidence/games.jsonl && "
-            'cd /evidence && test "$(ls -A | wc -l)" -eq 3 && sha256sum * > /app/brief.md && '
+            'cd /evidence && test "$(ls -A | wc -l)" -eq 6 && sha256sum * > /app/brief.md && '
             + env["BENCH_FIXTURE_COMMAND"]
         )
         compose.write_text(json.dumps(spec))

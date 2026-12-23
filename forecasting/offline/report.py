@@ -14,6 +14,7 @@ from forecasting.offline.dataset import digest
 from forecasting.offline.jobs import sealed
 from forecasting.offline.review import aggregate
 from forecasting.offline.scoring import read_submission
+from forecasting.offline.usage import efficiency
 
 
 ASSETS = Path(__file__).with_name("assets")
@@ -78,7 +79,7 @@ def judge_trace(directory, review, brief=None):
     """Verify saved request/response associations. Never reconstruct missing calls."""
     if review.get("harness") == "pi":
         from forecasting.offline.pi_judge import checked_trial, parse_grade
-        points = aggregate(review["samples"], review["citations"])
+        points = aggregate(review["samples"], review["citations"], review.get("min_game_ids", 2))
         if review["points"] != points or review["rubric"] != sum(points):
             raise ValueError("Pi review disagrees with the majority vote")
         calls = []
@@ -135,6 +136,7 @@ def collect(root, judge_harness=None):
         result = scores.get("items", {}).get(key) or {}
         failure = receipt.get("failure")
         cases.append(dict(id=key, event=q["event"], domain=meta["domain"], as_of=q["as_of"],
+                          task_group=meta.get("task_group"), category=meta.get("category"), phase=meta.get("phase"),
                           cutoff=q["cutoff"], submitted=receipt["submitted_at"],
                           before_cutoff=receipt["before_cutoff"], needs_brief=meta["needs_brief"],
                           instruction=(bundle / "instruction.md").read_text(),
@@ -144,12 +146,14 @@ def collect(root, judge_harness=None):
                           review=load(review) if review.is_file() else None,
                           winner=(result.get("outcome") or {}).get("answer"),
                           rewards=result.get("rewards", {}), trace=trace_view(trial),
-                          calls=receipt.get("calls", 0)))
+                          calls=receipt.get("calls", 0), usage=receipt.get("usage")))
     metrics = {}
     for field in ["accuracy", "brier_reward", "hybrid_log", "rubric"]:
         values = [(c["review"] or {}).get(field) if field == "rubric" else c["rewards"].get(field) for c in cases]
         valid = [x for x in values if x is not None]
         metrics[field] = dict(mean=fmean(valid) if valid else None, n=len(valid))
+    if any(c["usage"] for c in cases):
+        metrics.update(efficiency(cases))
     return dict(dataset=manifest["dataset"], snapshot=manifest["snapshot"], harness=manifest["harness"],
                 model=manifest["model"], version=next((r["version"] for r in receipts.values() if "version" in r), None),
                 reconstructed=manifest["reconstructed"], policy=manifest["policy"],

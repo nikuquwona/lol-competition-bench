@@ -16,7 +16,8 @@ MODEL = "openrouter/z-ai/glm-5.3:free"
 COMMAND = """from pathlib import Path
 import json
 p = Path('/evidence')
-assert set(f.name for f in p.iterdir()) == {'games.jsonl','README.md','instruction.md','brief.md','prediction.json','question.json'}
+assert set(f.name for f in p.iterdir()) == {'games.jsonl','README.md','instruction.md','brief.md','prediction.json','question.json','regional.jsonl','ranked.jsonl','patch.json'}
+assert json.loads((p/'patch.json').read_text())['patch']=='15.20' and (p/'regional.jsonl').stat().st_size
 assert not Path('/private-wire').exists() and not Path('/run/bench-secrets').exists()
 brief = (p/'brief.md').read_text()
 assert json.loads((p/'prediction.json').read_text())['probabilities']
@@ -39,7 +40,7 @@ def smoke(root):
         app = trial / "artifacts/app"
         write_once(app / "prediction.json", {"probabilities": dict.fromkeys(opts, 1 / len(opts))})
         if (root / "frozen" / key / "rubric.json").exists():
-            (app / "brief.md").write_text("模拟简报，S03-G1、S17-G1，供本地工具读取。")
+            (app / "brief.md").write_text("模拟简报，筛选本届瑞士轮全部小局，供本地工具读取。")
     jobs.seal(root)
     build = pi_judge.build_task
 

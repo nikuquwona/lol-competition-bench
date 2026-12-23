@@ -12,6 +12,7 @@ from forecasting.core import load, now, write_once, stamp, settle
 from forecasting.native import AGENTS, adapter_args, ROOT
 from forecasting.offline.dataset import freeze, build_task, hashes, digest
 from forecasting.offline.scoring import read_submission, grade
+from forecasting.offline.usage import measure
 
 
 def harbor(args, **extra):
@@ -141,6 +142,7 @@ def seal(root, *, record_failures=False):
         info = {}
         if harness != "oracle":
             info = attest(root, key, path, harness, manifest["model"], failed=bool(failure))
+            info["usage"] = measure(root / "wire" / key / "model-context.jsonl")
         if failure:
             info["failure"] = failure
             message = (data.get("exception_info") or {}).get("exception_message") or ""

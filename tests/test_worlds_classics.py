@@ -3,6 +3,7 @@ from collections import Counter
 from datetime import timedelta
 import csv
 import json
+import re
 from statistics import mean
 from pathlib import Path
 import tempfile
@@ -12,12 +13,17 @@ from forecasting.gateway.clock_policy import normalize_context
 from forecasting.core import load, settle, stamp, write_once
 from forecasting.offline.dataset import DEFAULT, POLICY, freeze
 from forecasting.offline.scoring import grade
-from forecasting.offline.evidence import read_log, select_games
-from forecasting.offline.review import references
+from forecasting.offline.evidence import read_log, read_supplements, select_games, write_supplements
+from forecasting.offline.review import aggregate, references
 from forecasting.offline.pi_judge import build_task
 
 SOURCE = DEFAULT.parent / "worlds-classics"
 BANK = SOURCE / "questions"
+PUBLIC = {"README.md", "question.json", "games.jsonl", "regional.jsonl", "patch.json", "ranked.jsonl"}
+
+
+def jsonl(path):
+    return [json.loads(line) for line in path.read_text().splitlines()]
 
 
 class WorldsClassics(unittest.TestCase):
@@ -33,6 +39,7 @@ class WorldsClassics(unittest.TestCase):
     def test_release_coverage_and_outcomes(self):
         categories = Counter()
         reviewed = reference = 0
+        self.assertEqual(self.manifest["snapshot"], "worlds-classics-v2")
         self.assertEqual(len(self.manifest["items"]), 24)
         self.assertEqual(len(self.scores), 14)
         for item in self.catalog["tasks"]:
@@ -58,10 +65,10 @@ class WorldsClassics(unittest.TestCase):
                 self.assertLessEqual(stamp(q["as_of"]) - stamp(ref["observed_at"]), timedelta(days=1))
                 reference += 1
         self.assertEqual(categories, dict(series_winner=14, game_winner=7, series_length=3))
-        self.assertEqual((reviewed, reference), (21, 8))
+        self.assertEqual((reviewed, reference), (24, 8))
 
     def test_exact_evidence_boundaries_and_public_fields(self):
-        log = list(map(json.loads, (SOURCE / "evidence/games.jsonl").read_text().splitlines()))
+        log = jsonl(SOURCE / "evidence/games.jsonl")
         self.assertEqual(Counter(g["pool"] for g in log), {"2024": 179, "2025": 161})
         for item in self.catalog["tasks"]:
             key = item["slug"]
@@ -71,13 +78,13 @@ class WorldsClassics(unittest.TestCase):
             public = load(data / "question.json")
             self.assertEqual(set(public), {"question", "options", "resolution_rule"})
             self.assertEqual(public["options"], q["options"])
-            self.assertEqual({p.name for p in data.iterdir()}, {"README.md", "games.jsonl", "question.json"})
-            self.assertTrue((data / "question.json").stat().st_mode & 0o004)
+            self.assertEqual({p.name for p in data.iterdir()}, PUBLIC)
+            self.assertTrue(all((data / name).stat().st_mode & 0o004 for name in PUBLIC))
             content = (task / "instruction.md").read_text() + "".join(p.read_text() for p in data.iterdir())
             self.assertNotRegex(content, r'20\d\d-\d\d-\d\d|as_of|cutoff|started_at|source_id|published|赛后|赔率|盘口|polymarket|https?://')
             self.assertNotRegex((task / "instruction.md").read_text(), r'20\d\d|日期|截止|未来|信息时点')
             self.assertNotIn(q["as_of"][:10], str(load(task / "environment/docker-compose.yaml")["services"]["main"]))
-            rows = list(map(json.loads, (data / "games.jsonl").read_text().splitlines()))
+            rows = jsonl(data / "games.jsonl")
             actual = [g["id"] for g in rows]
             expected = [g["id"] for g in log if g["pool"] == item["pool"]
                         and stamp(g["started_at"])+timedelta(seconds=g["duration"]+180) <= stamp(q["as_of"])]
@@ -94,6 +101,105 @@ class WorldsClassics(unittest.TestCase):
                 self.assertFalse(here)
             self.assertEqual({t for t in item["teams"] if any(t in (g["blue"], g["red"]) for g in rows)},
                              set(item["teams"]))
+
+    def test_regional_patch_and_ranked_snapshots(self):
+        evidence = SOURCE / "evidence"
+        regional = jsonl(evidence / "regional.jsonl")
+        patches = jsonl(evidence / "patches.jsonl")
+        ranked = jsonl(evidence / "ranked.jsonl")
+        self.assertEqual({g["stage"] for g in regional}, {"LCK", "LPL", "LCS", "LCP", "LEC"})
+        self.assertCountEqual([p["pool"] for p in patches], self.catalog["pools"])
+        sources = {}
+        for record in ranked:
+            record["sample"] = sources.setdefault(record["source"], f"SRC{len(sources)+1}")
+        self.assertTrue(sources)
+        for item in self.catalog["tasks"]:
+            pool, key, teams = item["pool"], item["slug"], set(item["teams"])
+            data = self.root / "tasks" / key / "environment/data"
+            cutoff = stamp(load(BANK / f"{key}.question.json")["as_of"])
+            games = jsonl(data / "games.jsonl")
+            with self.subTest(case=key):
+                eligible = [g for g in regional if g["pool"] == pool and teams & {g["red"], g["blue"]}
+                            and stamp(g["started_at"]) + timedelta(seconds=g["duration"] + 180) <= cutoff]
+                local = jsonl(data / "regional.jsonl")
+                self.assertTrue(local)
+                self.assertEqual(local, [{k: v for k, v in g.items() if k not in {"pool", "source_id", "started_at"}}
+                                         for g in eligible])
+                self.assertEqual(len({g["id"] for g in games + local}), len(games) + len(local))
+                patch = next(p for p in patches if p["pool"] == pool)
+                self.assertLessEqual(stamp(patch["published_at"]), cutoff)
+                self.assertEqual(patch["patch"], self.catalog["pools"][pool]["patch"])
+                self.assertTrue(patch["changes"])
+                self.assertEqual(load(data / "patch.json"), {"patch": patch["patch"], "changes": patch["changes"]})
+                roster = {(g[p["side"]], p["name"]) for g in games if g["stage"] != "MSI"
+                          for p in g["players"] if g[p["side"]] in teams}
+                expected = []
+                for record in ranked:
+                    age = cutoff - stamp(record["published_at"])
+                    if (record["pool"] == pool and age.days >= 0
+                            and (record["team"], record["player"]) in roster):
+                        public = {k: v for k, v in record.items() if k not in {"pool", "published_at", "source"}}
+                        expected.append(dict(public, age_days=age.days))
+                self.assertEqual(jsonl(data / "ranked.jsonl"), expected)
+
+    def test_supplements_exclude_future_and_unconfirmed_players(self):
+        item = next(t for t in self.catalog["tasks"] if t["slug"] == "w2025-f-kt-t1-series")
+        q = load(BANK / (item["slug"] + ".question.json"))
+        cutoff = stamp(q["as_of"])
+        future = cutoff + timedelta(seconds=1)
+        games = jsonl(self.root / "frozen" / item["slug"] / "games.jsonl")
+        regional, patches, ranked = read_supplements(SOURCE / "evidence", self.catalog["pools"])
+        pool = item["pool"]
+        # A player seen only at MSI does not establish a Worlds appearance for this team.
+        name = "MSIOnly"
+        msi = next(g for g in games if g["stage"] == "MSI" and "T1" in (g["blue"], g["red"]))
+        next(p for p in msi["players"] if msi[p["side"]] == "T1")["name"] = name
+        row = next(r for season, _, r in ranked if season == pool and r["team"] == "T1")
+        examples = [(pool, future, row), (pool, cutoff, dict(row, player=name)),
+                    (pool, cutoff, dict(row, team="KT Rolster"))]
+        extra = dict(msi, id="LCK999-G1", stage="LCK")
+        regional[pool].append((future, extra))
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp)
+            write_supplements(target, (regional, patches, examples), item, q, games)
+            self.assertEqual(jsonl(target / "ranked.jsonl"), [])
+            self.assertNotIn(extra["id"], {g["id"] for g in jsonl(target / "regional.jsonl")})
+            patches[pool] = future, patches[pool][1]
+            with self.assertRaisesRegex(ValueError, "Patch"):
+                write_supplements(target, (regional, patches, examples), item, q, games)
+
+    def test_open_briefs_and_private_case_specific_examples(self):
+        self.assertEqual(self.manifest["min_game_ids"], 0)
+        votes = [[{"pass_check": 1}] * 5 for _ in range(3)]
+        self.assertEqual(aggregate(votes, [], self.manifest["min_game_ids"]), [20] * 5)
+        tasks = self.catalog["tasks"]
+        examples = {i: set() for i in (1, 2, 4)}
+        submissions = set()
+        for item in tasks:
+            key = item["slug"]
+            task = self.root / "tasks" / key
+            data = task / "environment/data"
+            prompt = (task / "instruction.md").read_text()
+            self.assertIn("/app/brief.md", prompt)
+            self.assertNotRegex(prompt, r"(?:至少|必须|不少于)\s*[2两二]\s*条|反证或条件|请从|切入")
+            submissions.add(prompt.split("/app/prediction.json", 1)[-1].strip())
+            rubric = load(self.root / "frozen" / key / "rubric.json")
+            self.assertEqual(rubric["id"], key)
+            self.assertRegex(rubric["scale"], r"示例.*(?:非|不).*必答|允许等价")
+            self.assertEqual(len(set(rubric["criteria"])), 5)
+            criteria = "\n".join(rubric["criteria"])
+            self.assertNotRegex(criteria, r"至少\s*[2两二]\s*条|赔率|盘口|https?://")
+            game_ids = {g["id"] for name in ("games.jsonl", "regional.jsonl") for g in jsonl(data / name)}
+            cited = set(re.findall(r"(?<![A-Za-z0-9_-])[A-Z]+\d*-G\d+(?![A-Za-z0-9_-])", criteria))
+            self.assertTrue(cited, key)
+            self.assertFalse(cited - game_ids, key)
+            for i, seen in examples.items():
+                criterion = rubric["criteria"][i]
+                self.assertNotIn(criterion, prompt)
+                seen.add(criterion)
+        self.assertEqual(len(submissions), 1)
+        for seen in examples.values():
+            self.assertEqual(len(seen), len(tasks))
 
     def test_inconsistent_roster_or_draft_is_rejected(self):
         game = json.loads((SOURCE / "evidence/games.jsonl").read_text().splitlines()[0])
@@ -149,17 +255,34 @@ class WorldsClassics(unittest.TestCase):
                 select_games(log["2025"], self.catalog["pools"]["2025"], item, dict(q, as_of=observation))
 
     def test_blind_packet_has_only_public_game_context(self):
+        for key in self.manifest["items"]:
+            bundle = self.root / "frozen" / key
+            analyst = self.root / "tasks" / key
+            app = self.root / "sample" / key
+            options = load(bundle / "question.json")["options"]
+            write_once(app / "prediction.json", {"probabilities": dict.fromkeys(options, .5)})
+            (app / "brief.md").write_text("核查赛前表现。")
+            task = self.root / "vote" / key
+            build_task(task, bundle, app, "test", "mock", "fixture")
+            data = task / "environment/data"
+            self.assertEqual({p.name for p in data.iterdir()}, PUBLIC | {"instruction.md", "prediction.json", "brief.md"})
+            for name in PUBLIC:
+                self.assertEqual((data / name).read_bytes(), (analyst / "environment/data" / name).read_bytes())
+            self.assertEqual((data / "instruction.md").read_bytes(), (analyst / "instruction.md").read_bytes())
+
+    def test_citation_boundaries(self):
         key = "w2025-f-kt-t1-game3"
         bundle = self.root / "frozen" / key
-        app = self.root / "sample"
+        data = self.root / "vote-ids/environment/data"
+        app = self.root / "sample-ids"
         write_once(app / "prediction.json", {"probabilities": {"KT Rolster": .5, "T1": .5}})
         (app / "brief.md").write_text("引用 F-G1，F-G20。")
-        task = self.root / "vote"
-        build_task(task, bundle, app, "test", "mock", "fixture")
-        data = task / "environment/data"
+        build_task(self.root / "vote-ids", bundle, app, "test", "mock", "fixture")
         evidence = [(p.name, p.read_text()) for p in data.iterdir()]
         _, citations = references(bundle, (data / "brief.md").read_text())
         self.assertEqual(citations, ["F-G1"])
+        extras = [jsonl(data / filename)[0]["id"] for filename in ("regional.jsonl", "ranked.jsonl")]
+        self.assertEqual(references(bundle, "，".join(extras))[1], extras)
         self.assertNotRegex(json.dumps(evidence), r'2025-|F-G3|polymarket|observed_at|reference.json|source_id')
 
 
