@@ -151,7 +151,7 @@ function review(){
         const unit=resources[k]?.unit;
         return `<div><small>${v}</small><b>${score(k,valueFor(c,k))}</b>${unit?`<small>${count(c.usage?.[unit])} ${unit}</small>`:''}</div>`;
       }).join('')}
-      ${c.usage?.tokens!=null?`<small class="caseUsage">输入 ${count(c.usage.input_tokens)} · 输出 ${count(c.usage.output_tokens)} tokens</small>`:''}</div>
+      ${c.usage?.tokens!=null?`<small class="caseUsage">输入 ${count(c.usage.input_tokens)} · 输出 ${count(c.usage.output_tokens)} tokens${c.usage.atif_turns?` · 其中 ${count(c.usage.atif_turns)} 次用量由 ATIF 补齐`:''}</small>`:''}</div>
       <h3>各配置首选</h3>${compare}
       <div class="meta">${c.failure?'结束时间':'交卷时间'}<br>${esc(when(c.submitted))} · ${c.before_cutoff?'窗口内':'窗口外'}</div>
       <button class="primary" data-action="trace" ${available(c)?'':'disabled'}>${icon('trace',18)} ${available(c)?'查看 ATIF 轨迹':'暂无 ATIF 轨迹'}</button>
@@ -440,7 +440,7 @@ $('rules').onclick=()=>{
   <p>最大概率差按同一题、同一选项的最高与最低预测概率计算。若有比赛分组，每次移除一场的全部题目，按剩余题目的平均 Brier Reward 重排。并列第一各记一次，结果仅反映这批题目的排名波动。</p>`:''}
   <h3>Hybrid Log</h3><p>真实赛果占 ${pct(t0.policy.lambda)}，隐藏的赛前市场分布占 ${pct(1-t0.policy.lambda)}。对数分数越接近零越好，没有可靠参考的题目留空。</p>
   <h3>Token 与 Turn 效率</h3><p>只统计已结算且对应推理用量为正的题。将这些题的 Brier Reward 相加，除以总用量，再按每百万 Token 或每 10 Turn 换算，越高越好。各题用量不同，因此先汇总再计算比值。</p>
-  <p>一次成功的模型响应计为一个 Turn。Token 合计包含缓存读写、其他输入和输出，不含裁判用量。记录不全的项留空，另一项仍可独立计分。</p>
+  <p>一次成功的模型响应计为一个 Turn。Token 合计包含缓存读写、其他输入和输出，不含裁判用量。网关日志被截断时，仅在封存的 ATIF 轨迹轮次、已有用量和汇总均匹配后补齐。无法核实的项留空。</p>
   <h3>Rubric</h3><p>只评任务要求的匿名简报。五项各 20 分，按三次盲审的逐项多数票计分。未经人工校准的裁判结果仅用于诊断。</p>
   <h3>ATIF</h3><p>展示可观测的操作、工具结果和时间。ATIF 步数不计入 Turn。切换到同题比较时，每个指标只统计所有配置均有该项分数的题。</p>`;
   $('help').showModal();

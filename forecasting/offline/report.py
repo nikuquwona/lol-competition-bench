@@ -14,7 +14,7 @@ from forecasting.offline.dataset import digest
 from forecasting.offline.jobs import sealed
 from forecasting.offline.review import aggregate
 from forecasting.offline.scoring import read_submission
-from forecasting.offline.usage import efficiency, payment_required
+from forecasting.offline.usage import efficiency, measure, payment_required
 
 
 ASSETS = Path(__file__).with_name("assets")
@@ -135,7 +135,15 @@ def collect(root, judge_harness=None):
         review = reviews / key / "result.json"
         result = scores.get("items", {}).get(key) or {}
         failure = receipt.get("failure")
-        billing = bool(failure) and payment_required(root / "wire" / key / "model-context.jsonl")
+        journal = root / "wire" / key / "model-context.jsonl"
+        billing = bool(failure) and payment_required(journal)
+        usage = receipt.get("usage")
+        # sealed() verified the trace hash. The original receipt remains immutable.
+        if (usage and usage["turns"] and usage["tokens"] is None and receipt.get("atif_sha256")
+                and manifest["harness"] in ("codex", "pi")):
+            checked = measure(journal, sealed_trace=load(trial / "agent/trajectory.json"))
+            if checked.get("atif_turns") and checked["turns"] == usage["turns"]:
+                usage = checked
         cases.append(dict(id=key, event=q["event"], domain=meta["domain"], as_of=q["as_of"],
                           task_group=meta.get("task_group"), category=meta.get("category"), phase=meta.get("phase"),
                           cutoff=q["cutoff"], submitted=receipt["submitted_at"],
@@ -147,7 +155,7 @@ def collect(root, judge_harness=None):
                           review=load(review) if review.is_file() else None,
                           winner=(result.get("outcome") or {}).get("answer"),
                           rewards=result.get("rewards", {}), trace=trace_view(trial),
-                          calls=receipt.get("calls", 0), usage=receipt.get("usage")))
+                          calls=receipt.get("calls", 0), usage=usage))
     metrics = {}
     for field in ["accuracy", "brier_reward", "hybrid_log", "rubric"]:
         values = [(c["review"] or {}).get(field) if field == "rubric" else c["rewards"].get(field) for c in cases]

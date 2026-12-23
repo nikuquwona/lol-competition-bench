@@ -74,9 +74,30 @@ def payment_required(journal: Path) -> bool:
     return False
 
 
-def measure(journal: Path) -> dict[str, int | None]:
+def _align_atif(trace, counts):
+    """Fill only truncated captures after matching every readable call and both ATIF totals."""
+    rows = [step.get("metrics") or {} for step in trace["steps"]]
+    pairs = [(m.get("prompt_tokens"), m.get("completion_tokens")) for m in rows
+             if m.get("prompt_tokens") or m.get("completion_tokens")]
+    if len(pairs) != len(counts) or not any(counts):
+        return None
+    for (prompt, output), actual in zip(pairs, counts):
+        if type(prompt) is not int or prompt <= 0 or type(output) is not int or output < 0:
+            return None
+        if actual is not None and actual != (prompt, output):
+            return None
+    totals = trace.get("final_metrics") or {}
+    inputs, outputs = map(sum, zip(*pairs))
+    if (inputs, outputs) != (totals.get("total_prompt_tokens"), totals.get("total_completion_tokens")):
+        return None
+    return dict(turns=len(counts), input_tokens=inputs, output_tokens=outputs,
+                tokens=inputs + outputs, atif_turns=counts.count(None))
+
+
+def measure(journal: Path, *, sealed_trace=None) -> dict[str, int | None]:
     """One turn per successful inference. Never publish a partial token sum."""
-    turns = inputs = outputs = 0
+    turns = 0
+    counts = []
     known = True
     excluded = set()
     try:
@@ -102,18 +123,23 @@ def measure(journal: Path) -> dict[str, int | None]:
                     continue
                 turns += 1
                 if known:
+                    if event.get("truncated") is True and not event.get("withheld"):
+                        counts.append(None)
+                        continue
                     try:
-                        incoming, outgoing = _counts(event)
+                        counts.append(_counts(event))
                     except (ValueError, KeyError, TypeError, AttributeError):
                         known = False
-                        continue
-                    inputs += incoming
-                    outputs += outgoing
     except OSError:
         known = False
         turns = turns or None
-    if not known or not turns:
+    if known and None in counts and sealed_trace:
+        recovered = _align_atif(sealed_trace, counts)
+        if recovered:
+            return recovered
+    if not known or not turns or None in counts:
         return dict(turns=turns, input_tokens=None, output_tokens=None, tokens=None)
+    inputs, outputs = map(sum, zip(*counts))
     return dict(turns=turns, input_tokens=inputs, output_tokens=outputs, tokens=inputs + outputs)
 
 

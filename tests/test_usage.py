@@ -80,6 +80,36 @@ class UsageTests(unittest.TestCase):
         self.assertTrue(payment_required(self.path))
         self.assertEqual(measure(self.path)["turns"], 1)
 
+    def test_truncation_recovery_requires_matching_calls_and_totals(self):
+        first = {"usage": {"prompt_tokens": 12, "completion_tokens": 7}}
+        with WireLog(self.path, body_limit=200) as log:
+            record(log, CHAT, first)
+            record(log, CHAT, {"padding": "x" * 500})
+
+        def recover(*pairs, totals=(32, 15)):
+            trace = dict(steps=[dict(metrics=dict(prompt_tokens=i, completion_tokens=o)) for i, o in pairs],
+                         final_metrics=dict(total_prompt_tokens=totals[0], total_completion_tokens=totals[1]))
+            return measure(self.path, sealed_trace=trace)
+
+        self.assertIsNone(measure(self.path)["tokens"])
+        self.assertEqual(recover((12, 7), (20, 8)), dict(turns=2, input_tokens=32, output_tokens=15,
+                                                        tokens=47, atif_turns=1))
+        self.assertIsNone(recover((12, 7), (20, 8), totals=(32, 14))["tokens"])
+        for pairs in [[(12, 7)], [(20, 8), (12, 7)], [(12, 7), (20, None)], [(12, 7), (20, -1)]]:
+            self.assertIsNone(recover(*pairs)["tokens"])
+
+    def test_atif_cannot_replace_an_unreadable_or_absent_journal(self):
+        trace = dict(steps=[dict(metrics=dict(prompt_tokens=4, completion_tokens=2))],
+                     final_metrics=dict(total_prompt_tokens=4, total_completion_tokens=2))
+        self.assertIsNone(measure(self.path, sealed_trace=trace)["tokens"])
+        with WireLog(self.path, body_limit=50) as log:
+            record(log, CHAT, {"padding": "x" * 500})
+        self.assertIsNone(measure(self.path, sealed_trace=trace)["tokens"])
+        self.path.unlink()
+        with WireLog(self.path) as log:
+            record(log, CHAT, {"missing": "usage"})
+        self.assertIsNone(measure(self.path, sealed_trace=trace)["tokens"])
+
     def test_missing_truncated_or_incomplete_counters_never_return_partial_sum(self):
         self.assertEqual(measure(self.path), dict.fromkeys(("turns", "input_tokens", "output_tokens", "tokens")))
         valid = {"usage": {"prompt_tokens": 12, "completion_tokens": 7}}
