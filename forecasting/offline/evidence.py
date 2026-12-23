@@ -4,7 +4,10 @@ import json
 import re
 
 from forecasting.core import stamp
+from forecasting.offline.scoring import unique
 
+FIELDS = set("series n patch bo series_time replay_published blue red blue_win blue_gd15 bp players id".split())
+NESTED = {"bp": set("champion turn side action".split()), "players": set("role k champion d name side a".split())}
 GAME = set("id series n stage patch bo duration blue red blue_win blue_gd15 stats players".split())
 PLAYER = set("role side name champion k d a gd15 csd15 damage vision".split())
 SIDE = set("bans picks firstblood firstdragon firsttower firstbaron dragons void_grubs heralds barons towers".split())
@@ -16,12 +19,30 @@ DRAFT = {
 BUFFER = timedelta(minutes=3)
 
 
+def check_lineups(row):
+    """Check each side’s roster against its draft and required positions."""
+    players = row["players"]
+    if len(players) != 10 or len({p["champion"] for p in players}) != 10:
+        raise ValueError(f"{row['id']}: expected ten different champions")
+    for side in ("blue", "red"):
+        team = [p for p in players if p["side"] == side]
+        if "stats" in row:
+            roles = {"top", "jng", "mid", "bot", "sup"}
+            picks = row["stats"][side]["picks"]
+        else:
+            roles = {"Top", "Jungle", "Mid", "Bot", "Support"}
+            picks = [b["champion"] for b in row["bp"] if b["side"] == side and b["action"] == "pick"]
+        if ({p["role"] for p in team} != roles or len(picks) != 5
+                or set(picks) != {p["champion"] for p in team}):
+            raise ValueError(f"{row['id']}: {side} lineup disagrees with positions or picks")
+
+
 def read_log(path, pools):
     """Check the pinned schema before selecting any games. Never export raw provider fields."""
     logs = {p: [] for p in pools}
     seen = set()
     for line in path.read_text().splitlines():
-        row = json.loads(line)
+        row = json.loads(line, object_pairs_hook=unique)
         pool, source = row.pop("pool"), row.pop("source_id")
         start = stamp(row.pop("started_at"))
         if (pool not in pools or (pool, row["id"]) in seen or source in seen
@@ -29,9 +50,10 @@ def read_log(path, pools):
                 or type(row["duration"]) != int or row["duration"] <= 0
                 or row["blue"] == row["red"] or type(row["blue_win"]) != bool
                 or row["stage"] != "MSI" and row["patch"] != pools[pool]["patch"]
-                or len(row["players"]) != 10 or any(set(p) != PLAYER for p in row["players"])
+                or any(set(p) != PLAYER for p in row["players"])
                 or set(row["stats"]) != {"blue", "red"} or any(set(s) != SIDE for s in row["stats"].values())):
             raise ValueError("Invalid or duplicate game in match log")
+        check_lineups(row)
         seen.update([source, (pool, row["id"])])
         logs[pool].append((start + timedelta(seconds=row["duration"]) + BUFFER, row))
     return logs
@@ -70,14 +92,26 @@ def strip_calendar(text):
     return re.sub(r"(?<=-)(?:19|20)\d{2}-|(?<=Worlds) (?:19|20)\d{2}\b", "", text)
 
 
-def legacy_games(path):
+def read_snapshot(path):
+    """The pilot provides one shared snapshot with explicit publication times."""
+    games = []
+    available = []
     for line in path.read_text().splitlines():
-        game = json.loads(line)
-        for k in ("series_time", "replay_published"):
-            game.pop(k)
+        g = json.loads(line, object_pairs_hook=unique)
+        if (set(g) != FIELDS or type(g["blue_win"]) != bool or g["blue"] == g["red"]
+                or any(set(item) != keys for key, keys in NESTED.items() for item in g[key])):
+            raise ValueError("Unexpected snapshot fields")
+        check_lineups(g)
+        published = stamp(g.pop("replay_published"))
+        if published <= stamp(g.pop("series_time")):
+            raise ValueError("Game published before its start")
+        available.append(published)
         for k in ("id", "series"):
-            game[k] = strip_calendar(game[k])
-        yield game
+            g[k] = strip_calendar(g[k])
+        games.append(g)
+    if not games:
+        raise ValueError("No evidence")
+    return max(available), games
 
 
 def write_games(bundle, games):

@@ -6,14 +6,12 @@ import shutil
 
 from forecasting.core import ID, load, question, stamp, write_once
 from forecasting.native import configure_native, ROOT
-from forecasting.offline.evidence import legacy_games, read_log, select_games, strip_calendar, write_games
-from forecasting.offline.scoring import market
-from production.build import CONFIG, AGENT_IMAGE
+from forecasting.offline.evidence import read_snapshot, read_log, select_games, strip_calendar, write_games
+from forecasting.offline.scoring import market, read_submission
+
 
 DEFAULT = ROOT / "datasets/offline/worlds-2026"
 POLICY = {"lambda": 0.5, "epsilon": 1e-6}
-FIELDS = set("series n patch bo series_time replay_published blue red blue_win blue_gd15 bp players id".split())
-NESTED = {"bp": set("champion turn side action".split()), "players": set("role k champion d name side a".split())}
 
 
 def digest(path):
@@ -22,21 +20,6 @@ def digest(path):
 
 def hashes(folder):
     return {str(p.relative_to(folder)): digest(p) for p in sorted(folder.rglob("*")) if p.is_file()}
-
-
-def check_evidence(path, expected, cutoff):
-    if digest(path) != expected:
-        raise ValueError("Evidence digest changed")
-    ids = set()
-    for line in path.read_text().splitlines():
-        g = json.loads(line)
-        if (set(g) != FIELDS or g["id"] in ids or
-                not stamp(g["series_time"]) < stamp(g["replay_published"]) <= cutoff or
-                any(set(item) != keys for key, keys in NESTED.items() for item in g[key])):
-            raise ValueError("Unexpected evidence fields, duplicate or unavailable game")
-        ids.add(g["id"])
-    if not ids:
-        raise ValueError("No evidence")
 
 
 def public_question(q):
@@ -73,37 +56,72 @@ def instruction(q, brief, context=""):
     return text
 
 
+CONFIG = """schema_version = "1.4"
+artifacts = {artifacts}
+
+[environment]
+network_mode = "no-network"
+
+[agent]
+timeout_sec = 600
+user = "agent"
+
+[verifier]
+environment_mode = "separate"
+timeout_sec = 30
+
+[verifier.environment]
+network_mode = "no-network"
+"""
+AGENT_IMAGE = """FROM python:3.12-slim
+RUN apt-get update && apt-get install -y --no-install-recommends tmux asciinema && rm -rf /var/lib/apt/lists/*
+RUN useradd --create-home agent && mkdir -p /app && chown agent:agent /app
+WORKDIR /app
+COPY data/ /evidence/
+RUN chmod -R a-w /evidence
+"""
+
+
+def stage_task(task, bundle, artifacts, *, metadata=None, submission=None):
+    """Only whitelisted evidence enters the image. Judges also see the anonymous answer."""
+    q = load(bundle / "question.json")
+    data = task / "environment/data"
+    data.mkdir(parents=True)
+    config = CONFIG.format(artifacts=json.dumps(artifacts))
+    if metadata:
+        config += "\n[metadata]\n" + "".join(f"{k} = {json.dumps(v)}\n" for k, v in metadata.items())
+    (task / "task.toml").write_text(config)
+    for name in ("games.jsonl", "README.md"):
+        shutil.copyfile(bundle / name, data / name)
+    write_once(data / "question.json", public_question(q))
+    if submission:
+        shutil.copyfile(bundle / "instruction.md", data / "instruction.md")
+        shutil.copyfile(submission / "brief.md", data / "brief.md")
+        write_once(data / "prediction.json", read_submission(submission / "prediction.json", q))
+    # Docker copies host modes. Keep the public pack readable even under umask 077.
+    data.chmod(0o755)
+    for path in data.iterdir():
+        path.chmod(0o644)
+    return q
+
+
 def build_task(task, bundle, *, harness="oracle", model=None, settlement=None):
     """The agent build context is an allowlist. The verifier never boots the relay."""
-    q = load(bundle / "question.json")
     brief = (bundle / "rubric.json").exists()
+    artifacts = ["/app/prediction.json"] + (["/app/brief.md"] if brief else [])
+    q = stage_task(task, bundle, artifacts, metadata=load(bundle / "metadata.json"))
     env = task / "environment"
     tests = task / "tests"
-    for folder in [env / "data", tests, task / "solution"]:
-        folder.mkdir(parents=True, exist_ok=False)
-    config = CONFIG.replace('"/app/prediction.json"]', '"/app/prediction.json", "/app/brief.md"]') if brief else CONFIG
-    task_meta = load(bundle / "metadata.json")
-    config += "\n[metadata]\n" + "".join(f"{k} = {json.dumps(v)}\n" for k, v in task_meta.items())
-    (task / "task.toml").write_text(config)
+    (task / "solution").mkdir()
     shutil.copyfile(bundle / "instruction.md", task / "instruction.md")
-    for name in ["games.jsonl", "README.md"]:
-        shutil.copyfile(bundle / name, env / "data" / name)
-    write_once(env / "data/question.json", public_question(q))
-    # Docker copies host modes, including a restrictive launcher umask. The
-    # unprivileged analyst must be able to traverse and read the public pack.
-    (env / "data").chmod(0o755)
-    for path in (env / "data").iterdir():
-        path.chmod(0o644)
     # The verifier alone needs the stable ID and cutoff for settlement and reference checks.
     write_once(tests / "question.json", {k: q[k] for k in ("id", "as_of", "options")})
     if harness == "oracle":
-        image = AGENT_IMAGE.replace("COPY snapshot.json /app/snapshot.json", "COPY data/ /evidence/\nRUN chmod -R a-w /evidence")
-        (env / "Dockerfile").write_text(image)
+        (env / "Dockerfile").write_text(AGENT_IMAGE)
         (env / "docker-compose.yaml").write_text("services:\n  main:\n    network_mode: none\n")
     else:
-        configure_native(q, task, harness, model, "offline", "live")
-    for script in (Path(__file__).with_name("scoring.py"), ROOT / "forecasting/probability.py"):
-        shutil.copyfile(script, tests / script.name)
+        configure_native(q, task, harness, model)
+    shutil.copyfile(Path(__file__).with_name("scoring.py"), tests / "scoring.py")
     write_once(tests / "settlement.json", settlement or dict(outcome=None, reference=None, **POLICY))
     (tests / "test.sh").write_text("#!/bin/sh\nset -eu\npython3 /tests/scoring.py\n")
     oracle = Path(__file__).with_name("oracle.sh").read_text()
@@ -112,28 +130,24 @@ def build_task(task, bundle, *, harness="oracle", model=None, settlement=None):
         f.chmod(0o755)
 
 
-def question_bank(source, dataset):
-    # Local questions require the accompanying evidence and must stay out of online search batches.
-    local = source / "questions"
-    if local.is_dir():
-        return local
-    return source.parents[1] / "forecasting" / dataset
-
-
 def freeze(source, root, harness, model):
     catalog = load(source / "catalog.json")
     dataset = catalog["dataset"]
     if not ID.fullmatch(dataset) or not catalog["tasks"] or type(catalog["reconstructed"]) is not bool:
         raise ValueError("Bad catalog")
-    bank = question_bank(source, dataset)
+    bank = source / "questions"
     games = source / "evidence/games.jsonl"
+    if digest(games) != catalog["evidence_sha256"]:
+        raise ValueError("Evidence digest changed")
     logs = None
     if catalog.get("evidence_format") == "match-log-v1":
-        if not catalog["reconstructed"] or digest(games) != catalog["evidence_sha256"]:
-            raise ValueError("Expected a pinned reconstructed match log")
+        if not catalog["reconstructed"]:
+            raise ValueError("Match logs require a reconstructed release")
         logs = read_log(games, catalog["pools"])
     elif "evidence_format" in catalog:
         raise ValueError("Unknown evidence format")
+    else:
+        available, snapshot = read_snapshot(games)
     items = {}
     for item in catalog["tasks"]:
         slug = item["slug"]
@@ -151,8 +165,9 @@ def freeze(source, root, harness, model):
             group = f"{pool}-{item['series']}"
             rows, context = select_games(logs[pool], catalog["pools"][pool], item, q)
         else:
-            check_evidence(games, catalog["evidence_sha256"], stamp(q["as_of"]))
-            rows = legacy_games(games)
+            if available > stamp(q["as_of"]):
+                raise ValueError(f"Unavailable game at the cutoff for {key}")
+            rows = snapshot
         bundle = root / "frozen" / key
         bundle.mkdir(parents=True, exist_ok=False)
         # Keep private metadata, labels, external links and other tasks out of the image.
@@ -165,8 +180,11 @@ def freeze(source, root, harness, model):
         (bundle / "instruction.md").write_text(instruction(q, item.get("brief"), context))
         if item.get("brief"):
             rubric = load(source / "private" / (slug + ".rubric.json"))
-            if rubric["id"] != key or len(rubric["criteria"]) != 5:
-                raise ValueError("Missing or mismatched rubric")
+            rules = rubric["criteria"]
+            if (rubric["id"] != key or not isinstance(rules, list) or len(rules) != 5
+                    or not all(isinstance(r, str) and r.strip() for r in rules)
+                    or len({r.strip() for r in rules}) != 5):
+                raise ValueError(f"{key} needs five distinct, nonempty rubric criteria")
             write_once(bundle / "rubric.json", rubric)
         ref = source / "private" / (slug + ".reference.json")
         if ref.exists():

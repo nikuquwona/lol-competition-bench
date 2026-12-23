@@ -10,17 +10,24 @@ from statistics import fmean
 from markdown_it import MarkdownIt
 
 from forecasting.core import load
-from forecasting.dashboard import safe_json
 from forecasting.offline.dataset import digest
 from forecasting.offline.jobs import sealed
+from forecasting.offline.review import aggregate
 from forecasting.offline.scoring import read_submission
 
 
-ASSETS = Path(__file__).parent
+ASSETS = Path(__file__).with_name("assets")
 # Model output is untrusted. Images would cause network activity on page load.
 _markdown = (MarkdownIt("commonmark", {"html": False, "breaks": True})
              .enable(["table", "strikethrough"]).disable("image"))
 _markdown.validateLink = lambda url: url.lower().startswith(("https://", "http://"))
+
+
+def safe_json(value):
+    # The JSON is embedded in a script element; page contents and prompts are untrusted text.
+    return json.dumps(value, ensure_ascii=False, separators=(",", ":")).replace(
+        "<", "\\u003c"
+    ).replace(">", "\\u003e").replace("&", "\\u0026")
 
 
 def prose(text):
@@ -67,16 +74,21 @@ def trace_view(trial):
                 origin=(trace.get("extra") or {}).get("origin"))
 
 
-def judge_trace(directory, review):
+def judge_trace(directory, review, brief=None):
     """Verify saved request/response associations. Never reconstruct missing calls."""
     if review.get("harness") == "pi":
-        from forecasting.offline.pi_judge import checked_trial
+        from forecasting.offline.pi_judge import checked_trial, parse_grade
+        points = aggregate(review["samples"], review["citations"])
+        if review["points"] != points or review["rubric"] != sum(points):
+            raise ValueError("Pi review disagrees with the majority vote")
         calls = []
         for i, row in enumerate(review["samples"]):
             sample = load(directory / f"sample-{i}.json")
             if sample["votes"] != row:
                 raise ValueError("Pi sample differs from the final review")
             trial = checked_trial(directory, sample)
+            if brief is not None and parse_grade(trial / "artifacts/app/grade.json", brief) != row:
+                raise ValueError("Pi grade differs from saved votes")
             calls.append({**sample["call"], "trace": trace_view(trial),
                           "content": (trial / "artifacts/app/grade.json").read_text()})
         return dict(harness="pi", calls=calls)
@@ -112,7 +124,7 @@ def collect(root, judge_harness=None):
     if scores and scores["receipts"] != digest(root / "receipts.json"):
         raise ValueError("Regrade does not belong to this job")
     cases = []
-    for key, item in manifest["items"].items():
+    for key in manifest["items"]:
         bundle = root / "frozen" / key
         q = load(bundle / "question.json")
         meta = load(bundle / "metadata.json")
@@ -150,16 +162,22 @@ def report(root, compare=(), judge_harness=None):
         judge_harness = "pi"
     runs = [collect(r, judge_harness) for r in [root, *compare]]
     primary = runs[0]
+    judges = {(r.get("harness", "direct"), r.get("version"), r["model"], r.get("simulated", False))
+              for run in runs for case in run["cases"] if (r := case["review"])}
+    if len(judges) > 1:
+        raise ValueError("Compare only reviews from the same judge configuration")
+    reference = load(root / "manifest.json")["items"]
     for directory, other in zip(compare, runs[1:]):
+        compared = load(directory / "manifest.json")["items"]
         if any(other[k] != primary[k] for k in ("dataset", "snapshot", "policy")) or (
                 [c["id"] for c in other["cases"]] != [c["id"] for c in primary["cases"]]):
             raise ValueError("Compare only matching question sets")
         for case in primary["cases"]:
-            if hashes_for(root, case["id"]) != hashes_for(directory, case["id"]):
+            if reference[case["id"]]["frozen"] != compared[case["id"]]["frozen"]:
                 raise ValueError("Cannot compare different frozen inputs")
     summary = [{**run, "cases": [{k: v for k, v in case.items() if k != "trace"} for case in run["cases"]]}
                for run in runs]
-    (root / "summary.json").write_text(json.dumps(summary, indent=2, ensure_ascii=False, allow_nan=False) + "\n")
+    summary_json = json.dumps(summary, indent=2, ensure_ascii=False, allow_nan=False) + "\n"
     # The JSON export and sealed files retain the original Markdown.
     for directory, run in zip([root, *compare], runs):
         # Optional human timeline captions are scoped to an exact ATIF session.
@@ -167,7 +185,7 @@ def report(root, compare=(), judge_harness=None):
         notes = load(notes_path) if notes_path.exists() else {}
         for case in run["cases"]:
             if case["review"]:
-                case["judge_trace"] = judge_trace(review_dir(directory, judge_harness) / case["id"], case["review"])
+                case["judge_trace"] = judge_trace(review_dir(directory, judge_harness) / case["id"], case["review"], case["brief"])
             trace = case["trace"]
             if trace and trace["session"] in notes:
                 note = notes[trace["session"]]
@@ -184,11 +202,8 @@ def report(root, compare=(), judge_harness=None):
         template = template.replace("{{" + name + "}}", (ASSETS / name).read_text())
     page = template.replace("__RUNS__", safe_json(runs))
     output = root / "dashboard.html"
+    (root / "summary.json").write_text(summary_json)
     output.write_text(page)
     (root / "ATIF.html").write_text(page.replace('data-start="overview"', 'data-start="trace"', 1))
     (root / "Judge.html").write_text(page.replace('data-start="overview"', 'data-start="judge"', 1))
     return output
-
-
-def hashes_for(root, key):
-    return load(root / "manifest.json")["items"][key]["frozen"]

@@ -1,5 +1,5 @@
 """Offline protocol checks. No Docker daemon, credentials or model calls."""
-import io
+import hashlib
 import json
 import math
 import os
@@ -11,8 +11,9 @@ import unittest
 from unittest.mock import patch
 
 from forecasting.core import load, write_once
+from forecasting.native import AGENTS
 from forecasting.offline import jobs, pi_judge, scoring, review
-from forecasting.offline.dataset import DEFAULT, POLICY, freeze, digest, check_evidence
+from forecasting.offline.dataset import DEFAULT, POLICY, freeze, digest
 from forecasting.offline.report import collect, judge_trace, prose, report, trace_view
 from forecasting.offline.trajectories import export_cli_trace
 
@@ -55,12 +56,10 @@ class FiveTasks(unittest.TestCase):
         self.root = self.tmp / "run"
         self.source = self.tmp / "datasets/offline/demo"
         shutil.copytree(DEFAULT, self.source)
-        self.bank = self.tmp / "datasets/forecasting/worlds-2026-pickems"
-        self.bank.mkdir(parents=True)
+        self.bank = self.source / "questions"
         self.catalog = load(self.source / "catalog.json")
-        for task in self.catalog["tasks"]:
-            name = task["slug"] + ".question.json"
-            shutil.copyfile(DEFAULT.parents[1] / "forecasting" / self.bank.name / name, self.bank / name)
+        for outcome in self.bank.glob("*.outcome.json"):
+            outcome.unlink()
 
     def prepare(self, agent="oracle"):
         manifest = freeze(self.source, self.root, agent, "deepseek-flash" if agent != "oracle" else None)
@@ -113,7 +112,17 @@ class FiveTasks(unittest.TestCase):
                     dict(row, players=[dict(row["players"][0], season_rating=9)])]:
             games.write_text(json.dumps(bad))
             with self.assertRaises(ValueError):
-                check_evidence(games, digest(games), jobs.stamp("2026-11-02T00:00:00Z"))
+                self.catalog["evidence_sha256"] = digest(games)
+                (self.source / "catalog.json").write_text(json.dumps(self.catalog))
+                freeze(self.source, self.tmp / "invalid", "oracle", None)
+
+    def test_duplicate_rubric_checks_are_rejected(self):
+        rubric = self.source / "private/quarterfinal-blg-dk.rubric.json"
+        data = load(rubric)
+        data["criteria"][3] = "  " + data["criteria"][2]
+        rubric.write_text(json.dumps(data))
+        with self.assertRaisesRegex(ValueError, "five distinct"):
+            self.prepare()
 
     def fake_trials(self):
         manifest = self.prepare()
@@ -136,7 +145,7 @@ class FiveTasks(unittest.TestCase):
                 continue
             target = self.root / "jobs" / tag / task.name
             shutil.copytree(self.root / "jobs/forecast" / task.name / "artifacts", target / "artifacts")
-            scoring.verify(target / "artifacts/app", task / "environment/data", task / "tests", target / "verifier")
+            scoring.verify(target / "artifacts/app", task / "tests", target / "verifier")
             result = load(target / "verifier/reward.json")
             write_once(target / "result.json", dict(task_name=task.name, finished_at="2026-12-02T01:00:00Z",
                                                     verifier_result={"rewards": result}))
@@ -151,7 +160,7 @@ class FiveTasks(unittest.TestCase):
             self.assertEqual(collect(self.root)["metrics"]["accuracy"]["n"], 0)
             for i, task in enumerate(self.catalog["tasks"]):
                 file = task["slug"] + ".outcome.json"
-                shutil.copyfile(DEFAULT.parents[1] / "forecasting" / self.bank.name / file, self.bank / file)
+                shutil.copyfile(DEFAULT / "questions" / file, self.bank / file)
                 if i in (0, 4):
                     jobs.regrade(self.root, self.source, 2)
                     self.assertEqual(collect(self.root)["metrics"]["accuracy"]["n"], i+1)
@@ -175,7 +184,9 @@ class FiveTasks(unittest.TestCase):
         key = "worlds-2026-quarterfinal-blg-dk"
         bundle = self.root / "frozen" / key
         app = self.root / "jobs/forecast" / key / "artifacts/app"
-        payload = json.dumps(review.packet(bundle, app))
+        task = self.tmp / "vote"
+        pi_judge.build_task(task, bundle, app, "Review", "mock", "fixture")
+        payload = "".join(p.read_text() for p in (task / "environment/data").iterdir())
         for hidden in ["deepseek", "polymarket", "reference.json", "trajectory", "outcome.json", "observed_at"]:
             self.assertNotIn(hidden, payload)
         (app / "brief.md").write_text("changed")
@@ -233,7 +244,7 @@ class FiveTasks(unittest.TestCase):
         jobs.seal(self.root, record_failures=True)
         for task in self.catalog["tasks"]:
             name = task["slug"] + ".outcome.json"
-            shutil.copyfile(DEFAULT.parents[1] / "forecasting" / self.bank.name / name, self.bank / name)
+            shutil.copyfile(DEFAULT / "questions" / name, self.bank / name)
         with patch.object(jobs, "harbor", side_effect=self.fake_regrade):
             jobs.regrade(self.root, self.source, 2)
         result = collect(self.root)
@@ -246,7 +257,7 @@ class FiveTasks(unittest.TestCase):
 
     def test_pi_provider_and_grade_validation(self):
         self.assertEqual(pi_judge.route("openrouter/z-ai/glm-5.3:free"), ("openrouter-free", "z-ai/glm-5.3:free"))
-        self.assertEqual(pi_judge.route("deepseek/deepseek-v4-pro"), ("live", "deepseek-v4-pro"))
+        self.assertEqual(pi_judge.route("deepseek/deepseek-flash"), ("live", "deepseek-flash"))
         for model in ("openrouter/z-ai/glm-5.3", "openrouter/free", "openrouter/auto", "deepseek/a/b"):
             with self.assertRaises(ValueError):
                 pi_judge.route(model)
@@ -281,7 +292,7 @@ class FiveTasks(unittest.TestCase):
                 env = batch / "tasks" / task / "environment"
                 services = load(env / "docker-compose.yaml")["services"]
                 self.assertEqual(services["main"]["network_mode"], "none")
-                self.assertEqual(services["gateway"]["command"][:3], [name, "openrouter-free", "offline"])
+                self.assertEqual(services["gateway"]["command"], [name, "openrouter-free"])
                 self.assertNotIn("secret-value", str(services))
                 data = env / "data"
                 self.assertEqual({f.name for f in data.iterdir()}, {
@@ -294,7 +305,7 @@ class FiveTasks(unittest.TestCase):
                 write_once(trial / "result.json", dict(task_name=task, started_at="2026-01-01T00:00:00Z",
                                                        finished_at="2026-01-01T00:00:03Z"))
                 trace = dict(schema_version="ATIF-v1.7", session_id=batch.name + task,
-                             agent=dict(name="pi", version=pi_judge.AGENTS["pi"][2]),
+                             agent=dict(name="pi", version=AGENTS["pi"].version),
                              steps=[dict(source="user", step_id=1, message="review"),
                                     dict(source="agent", step_id=2, message="",
                                          tool_calls=[dict(tool_call_id="a", function_name="bash",
@@ -317,7 +328,7 @@ class FiveTasks(unittest.TestCase):
             review.review(self.root, model, case=key)
             review.review(self.root, model, case=key)
             with self.assertRaisesRegex(ValueError, "mix"):
-                review.review(self.root, "deepseek/deepseek-v4-pro", case=key)
+                review.review(self.root, "deepseek/deepseek-flash", case=key)
         self.assertEqual(attempts, [3, 1])
         self.assertEqual(collect(self.root, "direct")["metrics"]["rubric"]["n"], 0)
         self.assertEqual(collect(self.root)["metrics"]["rubric"]["n"], 1)
@@ -333,39 +344,36 @@ class FiveTasks(unittest.TestCase):
         self.assertEqual([r["metrics"]["rubric"]["n"] for r in load(legacy / "summary.json")], [0, 1])
         report(legacy, [self.root], judge_harness="direct")
         self.assertEqual([r["metrics"]["rubric"]["n"] for r in load(legacy / "summary.json")], [1, 0])
+        original = (folder / "result.json").read_text()
+        altered = json.loads(original)
+        altered["rubric"] = -1
+        (folder / "result.json").write_text(json.dumps(altered))
+        with self.assertRaisesRegex(ValueError, "majority"):
+            report(self.root)
+        self.assertNotIn('"rubric": -1', (self.root / "summary.json").read_text())
+        (folder / "result.json").write_text(original)
         trial = pi_judge.checked_trial(folder, load(folder / "sample-0.json"))
         (trial / "artifacts/app/grade.json").write_text("{}")
         with self.assertRaisesRegex(ValueError, "Changed Pi"):
             report(self.root)
 
-    def test_judge_trace_is_real_anonymous_and_resumable(self):
+    def test_archived_direct_review_is_read_only_and_bound_to_input(self):
         self.fake_trials()
         jobs.seal(self.root)
-        answer = {f"c{i}": dict(score="yes", reasoning="测试理由") for i in range(5)}
-        def respond(request, timeout):
-            self.assertNotIn(b"Authorization", request.data)
-            data = json.loads(request.data)
-            self.assertEqual(data["thinking"], {"type": "disabled"})
-            packet = json.loads(data["messages"][1]["content"])
-            self.assertFalse({"harness", "model", "outcome", "reference", "trace"} & packet.keys())
-            message = dict(content=json.dumps(answer), reasoning_content="hidden-text")
-            result = dict(id="test-response", choices=[dict(message=message, finish_reason="stop")],
-                          usage=dict(total_tokens=42, private_field="do-not-export"))
-            return io.BytesIO(json.dumps(result).encode())
-        model = "deepseek/deepseek-v4-pro"
-        with patch.dict(os.environ, DEEPSEEK_API_KEY="test-secret", LITELLM_LOCAL_MODEL_COST_MAP="True"), \
-             patch("urllib.request.urlopen", side_effect=respond) as api:
-            review.review(self.root, model, harness="direct")
-            review.review(self.root, model, harness="direct")
-            self.assertEqual(api.call_count, 12)
+        folder = self.root / "reviews/worlds-2026-quarterfinal-blg-dk"
+        request = dict(messages=[dict(role="system", content="Review"), dict(role="user", content="{}")])
+        write_once(folder / "request.json", request)
+        fingerprint = hashlib.sha256(json.dumps(request, ensure_ascii=False).encode()).hexdigest()
+        votes = [dict(pass_check=1, reason="checked")] * 5
+        for i in range(3):
+            write_once(folder / f"sample-{i}.json", dict(votes=votes, call=dict(
+                request_sha256=fingerprint, content="test-response", usage=dict(total_tokens=42))))
+        review.publish(folder, "deepseek/archived", [votes] * 3, ["rule"] * 5, ["g1", "g2"])
         report(self.root)
         page = (self.root / "Judge.html").read_text()
         self.assertIn('data-start="judge"', page)
         self.assertIn("test-response", page)
         self.assertNotIn("test-response", (self.root / "summary.json").read_text())
-        for text in ["test-secret", "hidden-text", "do-not-export", "</script><script>bad"]:
-            self.assertNotIn(text, page)
-        folder = next((self.root / "reviews").glob("*/result.json")).parent
         result = load(folder / "result.json")
         self.assertEqual(judge_trace(folder, result)["calls"][0]["usage"], {"total_tokens": 42})
         (folder / "request.json").write_text("{}")

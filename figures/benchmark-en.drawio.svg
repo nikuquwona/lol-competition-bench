@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1090" height="266" viewBox="0 0 1090 266" content="&lt;mxfile host=&quot;app.diagrams.net&quot;&gt;&lt;diagram id=&quot;analyst-en&quot; name=&quot;Evaluation&quot;&gt;7Zpdb6M4FIZ/TS53BLiQ5LLpNNOLXc2uejGzl445AU8dnDVO0syvXxsMsflQuzsQKaKVKtkH23DOe3hwbM/Qw+71i8D79A8eA5sFXiJoPEOfZ0Hgq39jeKY/wRi90rrHCTjNtOEbjWVatVtaLZ+AJqksrwRRZAY+0BhyZxDCswyIdGxYCH5ym+1wdRtzjzzFMT85pg0mL4ngh8x4MwvQtvjTZfQ4Qw+Cc1mWdq8PwLTzletmjFmw7mlQOy0gk+/sI3H+UrY5YnaA6rGK55dnZgzFI4Pu4s/QCgtiYu8vVPWUUgnPe0y05aRkU7ZU7piqeaqYS8Ff4IEzLorB0OaOILKor1T6+J9CZdtSxqy2Jjpo1XbNeHsEIeHVMhk/vwDfgRRn1aS6uih7nMvqwlRPl/wIKtdTKzWqlMFG7qQe2ImsKpjg9gf6N0mlCmkz3GvBf0KmbHBUyZcRaMVfeSjdqGJGk0yViYoHqGCtdBwowezeXNjRONbdXXkybgRyVcl4Bo3gVyaeyTXeUaaj9gTsCPou5oLJgsA3dUs4HyMf1e2MJ7pdrp6EZolxoy2rlZDvVjZ0hPVRW1i/Q1gUDCesYgZp6frXAXJJuVYWqzdewQXvlLYe40l+YxL7UVvi0Iv8qCmxdxWJ7xbvkzhYDiKx+lioZ78uJec+hiW8j5IQb+dbNAwlkRe8iUl/Phomi1D3cPI+w+ycS32TiyC3TckgmoeL/0FJOyMHxKQ3Hw2TpbCdnPyaaSo+YbFRcQk8KSjWPfdQ1GpYTBOWAyjdRcsupQei5ZYLIDiXE5lWRgFyol35aUXbj9BowKyi3Te3dMSY5pSykZDD8dIP0Wi8rHXtROYzYAZ6SrkXEFNSzjKnC8lhFO7gZKfCA3FyIyhsJwpJP7y7KiWLWPcgcnXRYZp8tBPxNuBYytlJxm9psZQi4B/961szcrpYHEDYKzMxJ1xoj6ZBxcVd9NbUsdZjBCiaYPdg8etBEl6sVzmiTBORbl4OuTAZjgbJSt5OTN4TchCYqDHVOJ7+BIqy+HTe6M2WwPudJ1Nm5yCKd65ThqPR88chTqZLz6455Zj4NNHum1UyWqz5CzhSOE2ZnW5W3gY7K2072bmmR/1ZJELJICguuSlTAdp65BImvbsziNxXBmexh9e9qQBxApX7XMiUJzzD7PFiXbkwtSSGVyq/G7Mu/63tBRXVjcT5e9VMVy7XmhSNOneHgkW4wEXn+F6fRVDmDePkpTStqXa1vHFWHZSY13Jpn3qPDBhTzg+CQHPDTmKRQHNluq2pAIalfkucMxNDbCBs+9YzP3Ry9gpsoeyY/YJWRVflBD5bDfacZjK3Rv5TG6zXOgoaHEef2odS3ugUzVt9VKF8lEvu1D79h3TadK79fORSby7VAbvJRPKXy+EzqV6p7/ud/JFOzRV6O6OsqF3nQ1IuHjrTlA+xHLEsKtpKWSEbRamZPglXHX8sX8TLIVD0+C8=&lt;/diagram&gt;&lt;/mxfile&gt;" font-family="Helvetica,Arial,PingFang SC,Microsoft YaHei,sans-serif">
+<title>One frozen task. Separate evaluations for forecasts and briefs.</title>
+<defs><marker id="arrow" viewBox="0 0 9 9" refX="8" refY="4.5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L9 4.5 L0 9 Z" fill="#72858a"/></marker></defs>
+<rect width="100%" height="100%" fill="#fff"/>
+<rect x="18" y="88" width="222" height="90" rx="9" fill="#ffffff" stroke="#b4c3c8" stroke-width="1.5"/>
+<text x="129" y="124.14" font-size="21" font-weight="600" fill="#1a313a" text-anchor="middle" data-width="212">Frozen evidence</text>
+<text x="129" y="155.94" font-size="16" font-weight="400" fill="#50616a" text-anchor="middle" data-width="212">Question and game logs</text>
+<rect x="302" y="88" width="217" height="90" rx="9" fill="#edf7f3" stroke="#71ae9e" stroke-width="1.5"/>
+<text x="410.5" y="124.14" font-size="21" font-weight="600" fill="#126758" text-anchor="middle" data-width="207">Analyst agent</text>
+<text x="410.5" y="155.94" font-size="16" font-weight="400" fill="#50616a" text-anchor="middle" data-width="207">One Harbor trial per task</text>
+<rect x="623" y="22" width="163" height="90" rx="9" fill="#ffffff" stroke="#b4c3c8" stroke-width="1.5"/>
+<text x="704.5" y="58.14" font-size="21" font-weight="600" fill="#1a313a" text-anchor="middle" data-width="153">Forecast</text>
+<text x="704.5" y="89.94" font-size="16" font-weight="400" fill="#50616a" text-anchor="middle" data-width="153">Sealed prediction</text>
+<rect x="623" y="154" width="163" height="90" rx="9" fill="#ffffff" stroke="#b4c3c8" stroke-width="1.5"/>
+<text x="704.5" y="190.14" font-size="21" font-weight="600" fill="#1a313a" text-anchor="middle" data-width="153">Brief</text>
+<text x="704.5" y="221.94" font-size="16" font-weight="400" fill="#50616a" text-anchor="middle" data-width="153">When requested</text>
+<rect x="846" y="22" width="225" height="90" rx="9" fill="#ffffff" stroke="#b4c3c8" stroke-width="1.5"/>
+<text x="958.5" y="58.14" font-size="21" font-weight="600" fill="#1a313a" text-anchor="middle" data-width="215">Outcome scoring</text>
+<text x="958.5" y="89.94" font-size="16" font-weight="400" fill="#50616a" text-anchor="middle" data-width="215">Accuracy, Brier, Hybrid Log</text>
+<rect x="846" y="154" width="225" height="90" rx="9" fill="#ffffff" stroke="#b4c3c8" stroke-width="1.5"/>
+<text x="958.5" y="190.14" font-size="21" font-weight="600" fill="#1a313a" text-anchor="middle" data-width="215">Blind review</text>
+<text x="958.5" y="221.94" font-size="16" font-weight="400" fill="#50616a" text-anchor="middle" data-width="215">Five criteria, three votes</text>
+<path d="M240 133 H299" stroke="#72858a" stroke-width="1.6" stroke-linejoin="round" fill="none" marker-end="url(#arrow)"/>
+<path d="M519 133 H554 Q562 133 562 125 V75 Q562 67 570 67 H620" stroke="#72858a" stroke-width="1.6" stroke-linejoin="round" fill="none" marker-end="url(#arrow)"/>
+<path d="M519 133 H554 Q562 133 562 141 V191 Q562 199 570 199 H620" stroke="#72858a" stroke-width="1.6" stroke-linejoin="round" fill="none" marker-end="url(#arrow)"/>
+<path d="M786 67 H843" stroke="#72858a" stroke-width="1.6" stroke-linejoin="round" fill="none" marker-end="url(#arrow)"/>
+<path d="M786 199 H843" stroke="#72858a" stroke-width="1.6" stroke-linejoin="round" fill="none" marker-end="url(#arrow)"/>
+</svg>

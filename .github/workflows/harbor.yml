@@ -1,72 +1,34 @@
-name: Harbor smoke test
-on: [push, workflow_dispatch]
+name: Offline benchmark
+on: [push, pull_request, workflow_dispatch]
 permissions:
   contents: read
 jobs:
-  oracle:
+  verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: |
-          pip install "markdown-it-py>=4,<5"
-          python -m unittest discover -s tests
-      - run: ./bench simple --out .work/simple
-      - run: pip install harbor==0.25.0
-      - name: Seal and regrade the offline five-task pilot
+      - uses: astral-sh/setup-uv@v6
+      - name: Install the same runtime as the local CLI
         run: |
-          ./bench offline run --store .work/offline-smoke
+          uv venv --python 3.12
+          uv pip install -r pyproject.toml
+      - name: Verify both datasets, grading, privacy and replay
+        run: .venv/bin/python -m unittest discover -s tests
+      - name: Seal and regrade the five-task pilot in Harbor
+        run: |
+          ./bench run --store .work/uniform
           python - <<'PY'
           import json
           from pathlib import Path
-          run, = json.loads(Path(".work/offline-smoke/summary.json").read_text())
+          root = Path(".work/uniform")
+          run, = json.loads((root / "summary.json").read_text())
           assert len(run["cases"]) == 5
           assert run["metrics"]["brier_reward"] == {"n": 5, "mean": 0.7125}
           assert run["metrics"]["hybrid_log"]["n"] == 4
           assert run["metrics"]["rubric"]["n"] == 0
-          PY
-      - run: python -m production.build --series worlds-2026-main-event-quarterfinals-4 --game 2
-      - run: harbor run -a oracle -p tasks/worlds-2026-main-event-quarterfinals-4-g2-draft-lock
-      - name: Check verifier reward
-        run: |
-          python - <<'PY'
-          from pathlib import Path
-          paths = list(Path("jobs").rglob("reward.txt"))
-          assert len(paths) == 1 and float(paths[0].read_text()) == 1.0, paths
-          PY
-      - name: Probe the agent environment with a label-free prediction
-        run: |
-          task=tasks/worlds-2026-main-event-quarterfinals-4-g2-draft-lock
-          cat > "$task/solution/solve.sh" <<'SH'
-          #!/bin/sh
-          set -eu
-          python3 - <<'PY'
-          from pathlib import Path
-          import json
-          import socket
-          assert {p.name for p in Path("/sys/class/net").iterdir()} == {"lo"}
-          for addr in ("1.1.1.1","8.8.8.8"):
-              try:
-                  sock = socket.create_connection((addr,443),timeout=3)
-              except OSError:
-                  continue
-              sock.close()
-              raise AssertionError("Agent can open an external TCP connection")
-          assert not Path("/tests/labels.json").exists()
-          assert not Path("/app/data/games.json").exists()
-          view = json.loads(Path("/app/snapshot.json").read_text())
-          assert "blue_win" not in view["current"]
-          Path("/app/prediction.json").write_text(json.dumps({"p_blue_win":0.5,"p_blue_ahead_15":0.5}))
-          PY
-          SH
-          harbor run -a oracle -p "$task" --jobs-dir probe-jobs
-          python - <<'PY'
-          from pathlib import Path
-          for log in Path("probe-jobs").rglob("oracle.txt"):
-              print(log.read_text()[-2000:])
-          paths = list(Path("probe-jobs").rglob("reward.txt"))
-          assert len(paths) == 1 and float(paths[0].read_text()) == 0.75, paths
+          assert all((root / name).stat().st_size > 0 for name in ("dashboard.html", "ATIF.html", "Judge.html"))
           PY

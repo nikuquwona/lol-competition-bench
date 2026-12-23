@@ -1,16 +1,20 @@
 """Audit against operator-side scoreboards, never with model output or API credentials."""
 from collections import Counter
 from datetime import timedelta
+import csv
 import json
+from statistics import mean
 from pathlib import Path
 import tempfile
 import unittest
 
-from evaluation.cli.clock_policy import normalize_context
+from forecasting.gateway.clock_policy import normalize_context
 from forecasting.core import load, settle, stamp, write_once
-from forecasting.offline.dataset import DEFAULT, freeze
+from forecasting.offline.dataset import DEFAULT, POLICY, freeze
+from forecasting.offline.scoring import grade
 from forecasting.offline.evidence import read_log, select_games
-from forecasting.offline.review import packet
+from forecasting.offline.review import references
+from forecasting.offline.pi_judge import build_task
 
 SOURCE = DEFAULT.parent / "worlds-classics"
 BANK = SOURCE / "questions"
@@ -91,6 +95,51 @@ class WorldsClassics(unittest.TestCase):
             self.assertEqual({t for t in item["teams"] if any(t in (g["blue"], g["red"]) for g in rows)},
                              set(item["teams"]))
 
+    def test_inconsistent_roster_or_draft_is_rejected(self):
+        game = json.loads((SOURCE / "evidence/games.jsonl").read_text().splitlines()[0])
+        path = self.root / "invalid.jsonl"
+        for field, value in [("role", "unknown"), ("side", "red"), ("champion", "unknown")]:
+            changed = json.loads(json.dumps(game))
+            player = next(p for p in changed["players"] if p["side"] == "blue")
+            player[field] = value
+            path.write_text(json.dumps(changed))
+            with self.subTest(field=field), self.assertRaisesRegex(ValueError, "lineup"):
+                read_log(path, self.catalog["pools"])
+
+    def test_published_leaderboard_uses_common_questions(self):
+        """Reproduce the public scores from forecasts, without private model logs."""
+        repo = Path(__file__).resolve().parents[1]
+        with (repo / "docs/forecasts.csv").open() as file:
+            table = csv.DictReader(file)
+            agents = table.fieldnames[4:]
+            rows = list(table)
+        self.assertEqual(len(rows), len(self.manifest["items"]))
+        self.assertEqual({row["question_id"] for row in rows}, set(self.manifest["items"]))
+        shared = [row for row in rows if all(row[a] for a in agents)]
+        self.assertEqual(len(shared), 21)
+        names = {"mcode": "MiniMax Code", "dsh": "dsh", "kimi": "Kimi Code", "claude": "Claude Code"}
+        readme = (repo / "README.md").read_text()
+        for agent in agents:
+            key = agent.split("@")[0]
+            scores = []
+            for row in shared:
+                qid = row["question_id"]
+                q = load(BANK / f"{qid}.question.json")
+                self.assertEqual(q["options"], [row["first_option"], row["second_option"]])
+                outcome = load(BANK / f"{qid}.outcome.json")
+                self.assertEqual(outcome["answer"], row["outcome"])
+                ref = self.root / "frozen" / qid / "reference.json"
+                cfg = dict(outcome=outcome, reference=load(ref) if ref.is_file() else None, **POLICY)
+                p = float(row[agent])
+                scores.append(grade(q, {"probabilities": dict(zip(q["options"], [p, 1-p]))}, cfg))
+            n = sum(bool(r[agent]) for r in rows)
+            correct = sum(s["accuracy"] for s in scores)
+            brier = mean(s["brier_reward"] for s in scores)
+            hybrid = [s["hybrid_log"] for s in scores if "hybrid_log" in s]
+            self.assertEqual(len(hybrid), 7)
+            line = f'| {names.get(key, key.title())} | {n}/24 | {correct:g}/21 | {brier:.4f} | {mean(hybrid):.4f} |'
+            self.assertIn(line, readme.replace("−", "-"))
+
     def test_wrong_window_cannot_reveal_a_game(self):
         log = read_log(SOURCE / "evidence/games.jsonl", self.catalog["pools"])
         item = next(t for t in self.catalog["tasks"] if t["slug"].endswith("game3"))
@@ -105,8 +154,12 @@ class WorldsClassics(unittest.TestCase):
         app = self.root / "sample"
         write_once(app / "prediction.json", {"probabilities": {"KT Rolster": .5, "T1": .5}})
         (app / "brief.md").write_text("引用 F-G1，F-G20。")
-        evidence = packet(bundle, app)
-        self.assertEqual(evidence["citations"], ["F-G1"])
+        task = self.root / "vote"
+        build_task(task, bundle, app, "test", "mock", "fixture")
+        data = task / "environment/data"
+        evidence = [(p.name, p.read_text()) for p in data.iterdir()]
+        _, citations = references(bundle, (data / "brief.md").read_text())
+        self.assertEqual(citations, ["F-G1"])
         self.assertNotRegex(json.dumps(evidence), r'2025-|F-G3|polymarket|observed_at|reference.json|source_id')
 
 
@@ -120,7 +173,7 @@ class OfflineClock(unittest.TestCase):
                          internal_chat_message_metadata_passthrough=dict(content_item_kinds=["environments.environment_context"]))],
                     messages=[dict(role="system", content=[dict(text=system)]), dict(role="user", content=reminder),
                               dict(role="tool", content=reminder), dict(role="user", content=env)])
-        normalize_context(body, date + "T00:00:00Z", omit_dates=True)
+        normalize_context(body)
         self.assertNotIn(date, str(body["messages"][:2]) + str(body["input"]))
         self.assertIn("/app", str(body["input"]))
         self.assertEqual(body["messages"][2]["content"], reminder)

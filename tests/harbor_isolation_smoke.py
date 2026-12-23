@@ -15,7 +15,7 @@ from forecasting.offline.jobs import harbor, trials
 
 
 def main(root):
-    model = "deepseek-v4-pro"
+    model = "deepseek-flash"
     keys = ("w2025-f-kt-t1-series", "w2025-f-kt-t1-game3")
     markers = {key: uuid.uuid4().hex for key in keys}
     expected = {}
@@ -30,7 +30,7 @@ def main(root):
         with (task / "instruction.md").open("a") as prompt:
             prompt.write("\n" + markers[key] + "\n")
         q = load(root / "frozen" / key / "question.json")
-        configure_native(q, task, "codex", model, "offline", "fixture")
+        configure_native(q, task, "codex", model, "fixture")
         compose = task / "environment/docker-compose.yaml"
         spec = load(compose)
         # Let the real CLI report what it sees, independently of the fixture's prompt.
@@ -48,7 +48,7 @@ def main(root):
             "--disable-verification", "-n", 2, "--jobs-dir", root / "jobs",
             "--job-name", "isolation", "--max-retries", 0],
            BENCH_SECRETS_DIR=str(root / "empty"), BENCH_WIRE_DIR=str(root / "wire"),
-           **{AGENTS["codex"][-1]: "bench-isolated"})
+           **{AGENTS["codex"].credential: "bench-isolated"})
     records = trials(root / "jobs/isolation")
     assert set(records) == set(keys)
     for key, (trial, _) in records.items():

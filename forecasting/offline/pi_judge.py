@@ -3,17 +3,13 @@ from datetime import datetime
 import json
 import os
 import re
-import shutil
-import subprocess
-import uuid
 
-from evaluation.cli.gateway import credential_name, free_model
-from forecasting.core import load, write_once
-from forecasting.native import AGENTS, configure_native
-from forecasting.offline import jobs, review
-from forecasting.offline.dataset import digest, public_question
-from forecasting.offline.scoring import read_submission, unique
-from production.build import CONFIG
+from forecasting.gateway.relay import credential_name, free_model
+from forecasting.core import load
+from forecasting.native import configure_native
+from forecasting.offline import jobs
+from forecasting.offline.dataset import digest, stage_task
+from forecasting.offline.scoring import unique
 
 
 PROMPT = """你是英雄联盟分析简报的独立盲审裁判。只按本题材料和下列五条标准审稿。
@@ -54,21 +50,9 @@ def instruction(rules, count):
 
 
 def build_task(task, bundle, app, prompt, model, mode):
-    q = load(bundle / "question.json")
-    data = task / "environment/data"
-    data.mkdir(parents=True)
-    (task / "task.toml").write_text(CONFIG.replace("/app/prediction.json", "/app/grade.json"))
+    q = stage_task(task, bundle, ["/app/grade.json"], submission=app)
     (task / "instruction.md").write_text(prompt)
-    # Never mount a forecast directory, native trace, rubric metadata, price or outcome.
-    for name in ("README.md", "games.jsonl", "instruction.md"):
-        shutil.copyfile(bundle / name, data / name)
-    write_once(data / "question.json", public_question(q))
-    write_once(data / "prediction.json", read_submission(app / "prediction.json", q))
-    shutil.copyfile(app / "brief.md", data / "brief.md")
-    data.chmod(0o755)
-    for path in data.iterdir():
-        path.chmod(0o644)
-    configure_native(dict(q, id=task.name), task, "pi", model, "offline", mode)
+    configure_native(q, task, "pi", model, mode)
 
 
 def parse_grade(path, brief):
@@ -118,79 +102,3 @@ def checked_trial(directory, sample):
     if digest(path / "agent/trajectory.json") != call["atif_sha256"] or digest(grade) != call["grade_sha256"]:
         raise ValueError("Changed Pi judge artifacts")
     return path
-
-
-def review_pi(root, judge, manifest, receipts, case, workers):
-    mode, model = route(judge)
-    target = root / "reviews-pi"
-    policy = target / "policy.json"
-    spec = dict(harness="pi", version=AGENTS["pi"][2], judge=judge, samples=review.SAMPLES,
-                prompt=PROMPT, receipts=digest(root / "receipts.json"), simulated=mode == "fixture")
-    if policy.exists() and load(policy) != spec:
-        raise ValueError("Cannot mix Pi judge policies or submissions")
-    selected = [k for k in manifest["items"] if not receipts[k].get("failure")
-                and (case is None or k == case) and (root / "frozen" / k / "rubric.json").is_file()]
-    if case is not None and not selected:
-        raise ValueError("Unknown question, failed submission or no brief required")
-    batch = target / "runs" / uuid.uuid4().hex
-    pending, inputs = {}, {}
-    for key in selected:
-        folder = target / key
-        if (folder / "result.json").exists():
-            continue
-        app = root / "jobs/forecast" / receipts[key]["trial"] / "artifacts/app"
-        bundle = root / "frozen" / key
-        rules = load(bundle / "rubric.json")["criteria"]
-        brief = (app / "brief.md").read_text()
-        games, citations = review.references(bundle, brief)
-        inputs[key] = (bundle, app, brief, rules, citations, len(games))
-        for i in range(review.SAMPLES):
-            sample = folder / f"sample-{i}.json"
-            if not sample.exists():
-                pending[f"vote-{len(pending):04}"] = (key, sample)
-
-    errors = []
-    if pending:
-        secret = required_key(mode)
-        if not policy.exists():
-            write_once(policy, spec)
-        for name, (key, _) in pending.items():
-            bundle, app, _, rules, _, count = inputs[key]
-            build_task(batch / "tasks" / name, bundle, app, instruction(rules, count), model, mode)
-        write_once(batch / "index.json", {n: [k, path.name] for n, (k, path) in pending.items()})
-        args = ["run", "-p", batch / "tasks", "--disable-verification", "--max-retries", 0,
-                "-n", 1 if mode == "openrouter-free" else workers, "-o", batch / "jobs", "--job-name", "judge"]
-        try:
-            jobs.run_native(batch, args, "pi", model, pending, secret)
-        except subprocess.CalledProcessError:
-            # Preserve valid sibling trials even if Harbor exits nonzero.
-            if not any((batch / "jobs/judge").glob("*/result.json")):
-                raise
-        jobs.sealed(root)
-        records = jobs.trials(batch / "jobs/judge", record_failures=True)
-        provider = {"openrouter-free": "openrouter", "live": "deepseek", "fixture": "fixture"}[mode]
-        for name, (key, sample) in pending.items():
-            try:
-                if name not in records:
-                    raise ValueError("No trial result")
-                vote = collect_vote(batch, name, *records[name], inputs[key][2], model, provider)
-                write_once(sample, vote)
-            except (OSError, ValueError) as exc:
-                errors.append(f"{key}/{sample.name}: {exc}")
-
-    for key, (_, _, brief, rules, citations, count) in inputs.items():
-        folder = target / key
-        files = [folder / f"sample-{i}.json" for i in range(review.SAMPLES)]
-        if not all(f.is_file() for f in files):
-            continue
-        samples = [load(f) for f in files]
-        if len({s["call"]["session"] for s in samples}) != review.SAMPLES:
-            raise ValueError("Expected a distinct Pi session for each vote")
-        for sample in samples:
-            trial = checked_trial(folder, sample)
-            if parse_grade(trial / "artifacts/app/grade.json", brief) != sample["votes"]:
-                raise ValueError("Saved votes disagree with submitted Pi grade")
-        review.publish(folder, judge, [s["votes"] for s in samples], rules, citations,
-                       harness="pi", version=AGENTS["pi"][2], games=count, simulated=spec["simulated"])
-    if errors:
-        raise ValueError(f"{len(errors)} Pi votes pending. Rerun review to resume. " + errors[0])

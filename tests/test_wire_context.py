@@ -1,6 +1,5 @@
 """Private HTTP journal contracts; providers are mocked, native inference costs zero."""
 
-import asyncio
 import base64
 from concurrent.futures import ThreadPoolExecutor
 import hashlib
@@ -13,10 +12,10 @@ import threading
 from types import SimpleNamespace
 import unittest
 import urllib.error
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import MagicMock, patch
 
-from evaluation.cli.gateway import Handler
-from evaluation.cli.wire import FILENAME, WireLog
+from forecasting.gateway.relay import Handler, validate
+from forecasting.gateway.wire import FILENAME, WireLog
 
 
 def read_rows(path):
@@ -116,7 +115,7 @@ class WireTests(unittest.TestCase):
             opener.open.return_value = Response([first, next_chunk])
             with (
                 patch(
-                    "evaluation.cli.gateway.urllib.request.build_opener",
+                    "forecasting.gateway.relay.urllib.request.build_opener",
                     return_value=opener,
                 ),
                 patch.dict("os.environ", OPEN_ROUTER_API_KEY="secret-gateway-key"),
@@ -152,7 +151,7 @@ class WireTests(unittest.TestCase):
     def test_deepseek_exact_post_body_and_native_http_error_body(self):
         raw = b'{  "error": {"message":"rate limited"} }\n'
         payload = {
-            "model": "deepseek-v4-pro",
+            "model": "deepseek-flash",
             "messages": [{"role": "user", "content": "Forecast."}],
         }
         with WireLog(self.path) as log:
@@ -161,7 +160,7 @@ class WireTests(unittest.TestCase):
             upstream.getresponse.return_value = Response([raw], 429, "application/json")
             with (
                 patch(
-                    "evaluation.cli.gateway.http.client.HTTPSConnection",
+                    "forecasting.gateway.relay.http.client.HTTPSConnection",
                     return_value=upstream,
                 ),
                 patch.dict("os.environ", DEEPSEEK_API_KEY="ignored-test-secret"),
@@ -196,7 +195,7 @@ class WireTests(unittest.TestCase):
             WireLog(self.path) as log,
             patch.dict("os.environ", OPEN_ROUTER_API_KEY="test-only-key"),
             patch(
-                "evaluation.cli.gateway.urllib.request.build_opener",
+                "forecasting.gateway.relay.urllib.request.build_opener",
                 return_value=opener,
             ),
         ):
@@ -213,14 +212,14 @@ class WireTests(unittest.TestCase):
     def test_upstream_connect_failure_and_short_replies_are_distinct_from_client_disconnect(
         self,
     ):
-        payload = {"model": "deepseek-v4-pro", "input": "x"}
+        payload = {"model": "deepseek-flash", "input": "x"}
         with (
             WireLog(self.path) as log,
             patch.dict("os.environ", DEEPSEEK_API_KEY="fake"),
         ):
             upstream = MagicMock()
             with patch(
-                "evaluation.cli.gateway.http.client.HTTPSConnection",
+                "forecasting.gateway.relay.http.client.HTTPSConnection",
                 return_value=upstream,
             ):
                 upstream.request.side_effect = TimeoutError()
@@ -310,7 +309,7 @@ class WireTests(unittest.TestCase):
     def test_fixture_is_labeled_and_real_shell_call_travels_through_matching_sse(self):
         with WireLog(self.path) as log:
             payload = {
-                "model": "deepseek-v4-pro",
+                "model": "deepseek-flash",
                 "input": "forecast",
                 "tools": [
                     {
@@ -333,40 +332,42 @@ class WireTests(unittest.TestCase):
         self.assertIn(b"function_call", decoded(res))
         self.assertEqual(res["status"], 200)
 
+    def test_gateway_rejects_remote_actions(self):
+        model = "deepseek-flash"
+        good = {
+            "model": model,
+            "input": "forecast",
+            "tools": [{"type": "function", "name": "exec_command", "parameters": {}}],
+        }
+        validate(good, model)
+        for override in [
+            {"model": "other"},
+            {"previous_response_id": "future"},
+            {"conversation": "shared"},
+            {"tools": [{"type": "web_search"}]},
+            {"tools": [{"type": "mcp", "server_url": "https://example.com"}]},
+            {"tools": [{"type": "namespace", "tools": [{"type": "file_search"}]}]},
+            {
+                "messages": [
+                    {
+                        "role": "user",
+                        "content": [
+                            {
+                                "type": "input_file",
+                                "file_url": "https://example.com/score",
+                            }
+                        ],
+                    }
+                ]
+            },
+            {"tools": [{"type": "code_interpreter"}]},
+            {"input": [{"type": "item_reference", "id": "earlier-agent"}]},
+        ]:
+            with self.subTest(override=override), self.assertRaises(ValueError):
+                validate({**good, **override}, model)
 
-class HarborWireTests(unittest.TestCase):
-    def test_failed_worker_capture_remains_private_in_harbor_agent_directory(self):
-        try:
-            from evaluation.cli.agent import CompetitionCLI
-        except ModuleNotFoundError as exc:
-            if exc.name != "harbor":
-                raise
-            self.skipTest("Harbor is an optional runtime dependency")
-
-        with tempfile.TemporaryDirectory() as temp:
-            root = Path(temp)
-            agent = SimpleNamespace(logs_dir=root / "agent")
-            environment = SimpleNamespace(
-                download_file=AsyncMock(), upload_file=AsyncMock()
-            )
-
-            async def worker(*cmd):
-                out = Path(cmd[-1])
-                out.mkdir()
-                with WireLog(out / FILENAME) as w:
-                    c = w.start("fixture", "/v1/responses", "m", b"{}")
-                    c.finish("interrupted")
-                return SimpleNamespace(wait=AsyncMock(return_value=7), returncode=7)
-
-            with (
-                patch.dict(
-                    "os.environ", BENCH_CLI="pi", BENCH_MODE="fixture", BENCH_MODEL="m"
-                ),
-                patch("asyncio.create_subprocess_exec", worker),
-                self.assertRaises(RuntimeError),
-            ):
-                asyncio.run(CompetitionCLI.run(agent, "fixture", environment, None))
-            capture = agent.logs_dir / FILENAME
-            self.assertEqual(capture.stat().st_mode & 0o777, 0o600)
-            self.assertEqual(read_rows(capture)[-1]["state"], "interrupted")
-            environment.upload_file.assert_not_called()
+    def test_hosted_search_and_named_search_tools_are_denied(self):
+        for name in ("WebSearch", "WebFetch", "FetchURL", "web_search"):
+            with self.subTest(tool=name), self.assertRaises(ValueError):
+                validate({"model": "m", "tools": [{"type": "function", "name": name}]}, "m")
+        validate({"model": "m", "reasoning_effort": "high"}, "m")

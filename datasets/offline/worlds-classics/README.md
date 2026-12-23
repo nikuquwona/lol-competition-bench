@@ -44,7 +44,7 @@ d=datasets/offline/worlds-classics
 python3 "$d/rebuild.py" /path/to/csv /tmp/worlds-check.jsonl
 cmp "$d/evidence/games.jsonl" /tmp/worlds-check.jsonl
 
-./bench offline run --source datasets/offline/worlds-classics --store .work/classics-uniform
+./bench run --source datasets/offline/worlds-classics --store .work/classics-uniform
 ```
 
 打开 `.work/classics-uniform/dashboard.html`。分步执行时，`forecast` 和 `settle` 都要传同一个 `--source`。默认的五题样例继续独立运行。

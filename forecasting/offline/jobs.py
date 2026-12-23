@@ -7,11 +7,10 @@ from pathlib import Path
 import subprocess
 import tempfile
 
-from evaluation.cli.gateway import MAX_CALLS
-from forecasting.cli import now
-from forecasting.core import load, write_once, stamp, settle
+from forecasting.gateway.relay import MAX_CALLS
+from forecasting.core import load, now, write_once, stamp, settle
 from forecasting.native import AGENTS, adapter_args, ROOT
-from forecasting.offline.dataset import freeze, build_task, hashes, digest, question_bank
+from forecasting.offline.dataset import freeze, build_task, hashes, digest
 from forecasting.offline.scoring import read_submission, grade
 
 
@@ -41,7 +40,7 @@ def launch(source, root, harness, model, workers):
 
 def run_native(root, args, harness, model, keys, secret_name):
     """Only the gateway service receives the selected upstream credential."""
-    dummy_key = AGENTS[harness][-1]
+    dummy_key = AGENTS[harness].credential
     for key in keys:
         (root / "wire" / key).mkdir(mode=0o700, parents=True)
     with tempfile.TemporaryDirectory(prefix="lol-offline-") as secrets:
@@ -93,7 +92,7 @@ def inference_calls(journal, model, *, failed, provider="deepseek"):
 
 def attest(root, key, path, harness, model, *, failed=False, provider="deepseek"):
     from harbor.models.trajectories import Trajectory
-    agent, _, version, _, _ = AGENTS[harness]
+    agent = AGENTS[harness]
     calls = inference_calls(root / "wire" / key / "model-context.jsonl", model, failed=failed, provider=provider)
     folder = path / "agent"
     trace_path = folder / "trajectory.json"
@@ -101,7 +100,7 @@ def attest(root, key, path, harness, model, *, failed=False, provider="deepseek"
         from forecasting.offline.trajectories import export_cli_trace
         instruction = (root / "frozen" / key / "instruction.md").read_text()
         try:
-            export_cli_trace(folder, harness, version, model, instruction)
+            export_cli_trace(folder, harness, agent.version, model, instruction)
         except ValueError:
             # A failed CLI may exit before the first complete JSONL event.
             if not failed:
@@ -109,9 +108,9 @@ def attest(root, key, path, harness, model, *, failed=False, provider="deepseek"
     if failed and not trace_path.exists():
         return dict(calls=calls)
     trace = Trajectory.model_validate_json(trace_path.read_text())
-    if trace.agent.name != agent or trace.agent.version != version:
+    if trace.agent.name != agent.name or trace.agent.version != agent.version:
         raise ValueError("Wrong adapter identity")
-    return dict(adapter=agent, version=version, calls=calls, steps=len(trace.steps),
+    return dict(adapter=agent.name, version=agent.version, calls=calls, steps=len(trace.steps),
                 atif_sha256=digest(trace_path))
 
 
@@ -171,7 +170,7 @@ def sealed(root):
 def regrade(root, source, workers):
     """Settle only from sealed artifacts, including when only some outcomes exist."""
     manifest, receipts = sealed(root)
-    bank = question_bank(source, manifest["dataset"])
+    bank = source / "questions"
     settings = {}
     for key, item in manifest["items"].items():
         bundle = root / "frozen" / key

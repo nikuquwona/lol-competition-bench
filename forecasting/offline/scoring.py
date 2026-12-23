@@ -1,13 +1,21 @@
-"""Numeric scoring only. This file and probability.py also run inside /tests."""
+"""Standalone verifier shared by Harbor and the host."""
 from datetime import datetime, timedelta
 import json
 import math
 from pathlib import Path
 
-if __package__:
-    from forecasting.probability import prediction, score, top_choice_correct
-else:
-    from probability import prediction, score, top_choice_correct
+def prediction(p, options):
+    if not isinstance(p, dict) or set(p) != {"probabilities"}:
+        raise ValueError("Prediction must contain probabilities for all options")
+    probs = p["probabilities"]
+    if not isinstance(probs, dict) or set(probs) != set(options):
+        raise ValueError("Probability keys must match all listed options")
+    if any(type(v) not in (int, float) or not 0 <= v <= 1 or not math.isfinite(v) for v in probs.values()):
+        raise ValueError("Probabilities must be finite numbers between 0 and 1")
+    total = sum(probs.values())
+    if not math.isclose(total, 1.0, rel_tol=0, abs_tol=1e-6):
+        raise ValueError("Probabilities must sum to 1")
+    return {"probabilities": {k: probs[k] / total for k in options}}
 
 
 def unique(items):
@@ -21,7 +29,7 @@ def read_submission(path, q):
     if path.is_symlink() or not path.is_file() or path.stat().st_size > 65536:
         raise ValueError("Expected a small regular file")
     value = json.loads(path.read_text(), object_pairs_hook=unique)
-    return prediction(value, q["options"], allow_legacy=False)
+    return prediction(value, q["options"])
 
 
 def market(q, ref):
@@ -31,20 +39,22 @@ def market(q, ref):
             or type(seconds) is not int or seconds <= 0
             or start + timedelta(seconds=seconds) > datetime.fromisoformat(q["as_of"])):
         raise ValueError("Reference must match the question and precede the information cutoff")
-    return prediction({"probabilities": ref["p"]}, q["options"], allow_legacy=False)["probabilities"]
+    return prediction({"probabilities": ref["p"]}, q["options"])["probabilities"]
 
 
 def grade(q, submission, settlement):
     opts = q["options"]
-    p = prediction(submission, opts, allow_legacy=False)["probabilities"]
+    p = prediction(submission, opts)["probabilities"]
     outcome = settlement["outcome"]
     if outcome is None:
         return {"valid": 1, "settled": 0}
     y = outcome["answer"]
     if outcome["question_id"] != q["id"] or y not in opts:
         raise ValueError("Mismatched outcome")
-    result = dict(valid=1, settled=1, accuracy=top_choice_correct(submission, opts, y),
-                  brier_reward=score(submission, opts, y))
+    best = max(p.values())
+    tied = sum(v == best for v in p.values())
+    result = dict(valid=1, settled=1, accuracy=int(p[y] == best) / tied,
+                  brier_reward=1 - 0.5 * sum((v - int(k == y)) ** 2 for k, v in p.items()))
     if settlement["reference"] is not None:
         r = market(q, settlement["reference"])
         weight, eps = settlement["lambda"], settlement["epsilon"]
@@ -56,7 +66,7 @@ def grade(q, submission, settlement):
     return result
 
 
-def verify(app, evidence, tests, output):
+def verify(app, tests, output):
     q = json.loads((tests / "question.json").read_text())
     settlement = json.loads((tests / "settlement.json").read_text())
     try:
@@ -70,4 +80,4 @@ def verify(app, evidence, tests, output):
 
 
 if __name__ == "__main__":
-    verify(Path("/app"), Path("/evidence"), Path("/tests"), Path("/logs/verifier"))
+    verify(Path("/app"), Path("/tests"), Path("/logs/verifier"))
