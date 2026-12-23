@@ -69,6 +69,17 @@ def trace_view(trial):
 
 def judge_trace(directory, review):
     """Verify saved request/response associations. Never reconstruct missing calls."""
+    if review.get("harness") == "pi":
+        from forecasting.offline.pi_judge import checked_trial
+        calls = []
+        for i, row in enumerate(review["samples"]):
+            sample = load(directory / f"sample-{i}.json")
+            if sample["votes"] != row:
+                raise ValueError("Pi sample differs from the final review")
+            trial = checked_trial(directory, sample)
+            calls.append({**sample["call"], "trace": trace_view(trial),
+                          "content": (trial / "artifacts/app/grade.json").read_text()})
+        return dict(harness="pi", calls=calls)
     request_path = directory / "request.json"
     if not request_path.exists():
         return None
@@ -87,8 +98,15 @@ def judge_trace(directory, review):
     return dict(request=request, calls=calls)
 
 
-def collect(root):
+def review_dir(root, harness):
+    if harness == "pi" or (harness is None and (root / "reviews-pi/policy.json").exists()):
+        return root / "reviews-pi"
+    return root / "reviews"
+
+
+def collect(root, judge_harness=None):
     manifest, receipts = sealed(root)
+    reviews = review_dir(root, judge_harness)
     latest = max((root / "scores").glob("*.json"), key=lambda p: int(p.stem), default=None)
     scores = load(latest) if latest else {}
     if scores and scores["receipts"] != digest(root / "receipts.json"):
@@ -101,7 +119,7 @@ def collect(root):
         receipt = receipts[key]
         trial = root / "jobs/forecast" / receipt["trial"]
         app = trial / "artifacts/app"
-        review = root / "reviews" / key / "result.json"
+        review = reviews / key / "result.json"
         result = scores.get("items", {}).get(key) or {}
         failure = receipt.get("failure")
         cases.append(dict(id=key, event=q["event"], domain=meta["domain"], as_of=q["as_of"],
@@ -126,8 +144,11 @@ def collect(root):
                 metrics=metrics, cases=cases, graded_job=scores.get("job"))
 
 
-def report(root, compare=()):
-    runs = [collect(r) for r in [root, *compare]]
+def report(root, compare=(), judge_harness=None):
+    # Keep the evidence protocol consistent across leaderboard rows.
+    if judge_harness is None and any((r / "reviews-pi/policy.json").exists() for r in [root, *compare]):
+        judge_harness = "pi"
+    runs = [collect(r, judge_harness) for r in [root, *compare]]
     primary = runs[0]
     for directory, other in zip(compare, runs[1:]):
         if any(other[k] != primary[k] for k in ("dataset", "snapshot", "policy")) or (
@@ -146,7 +167,7 @@ def report(root, compare=()):
         notes = load(notes_path) if notes_path.exists() else {}
         for case in run["cases"]:
             if case["review"]:
-                case["judge_trace"] = judge_trace(directory / "reviews" / case["id"], case["review"])
+                case["judge_trace"] = judge_trace(review_dir(directory, judge_harness) / case["id"], case["review"])
             trace = case["trace"]
             if trace and trace["session"] in notes:
                 note = notes[trace["session"]]

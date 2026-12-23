@@ -31,11 +31,25 @@ Offline runs support `codex`, `claude`, `pi`, `kimi`, `mcode` (MiniMax Code) and
 
 - `dashboard.html` shows completion rates and individual forecasts. Use `--compare` with matching runs to compare each metric on questions completed by every entrant.
 - `ATIF.html` replays analyst actions and tool outputs. MiniMax Code and dsh use labeled conversions from native events.
-- `Judge.html` shows the three independent DeepSeek calls per brief, including inputs, decisions, reasons and usage. Older reviews show only what was recorded.
+- `Judge.html` replays each Pi judge session, including tool calls, outputs, quoted evidence and verdicts.
 
 All three pages work offline. Inspect embedded evidence, judge prompts and model output before sharing. Raw gateway logs stay separate and private.
 
 Sealing requires valid submissions for every question by default. After all trials finish, `./bench offline seal --record-failures --store <original-directory>` keeps failures visible and excludes them from scoring.
+
+## Blind review with Pi
+
+Pass `--judge` to opt in. Pi is the default judge harness. Each of three votes uses the same model in a separate Harbor trial. Pi can query the full frozen evidence and recompute statistics with Python. Every verdict must quote the brief verbatim. Invalid submissions remain in the trial logs. Resuming runs only the missing votes.
+
+```sh
+# After sealing Worlds Classics and setting OPENROUTER_API_KEY, try one case
+./bench offline review --store .work/classics-uniform --judge-case w2025-sf1-gen-kt-series \
+  --judge openrouter/z-ai/glm-5.3:free
+```
+
+Pi accepts only pinned `:free` OpenRouter models and runs them serially without paid fallback. A vote can consume several [rate-limited requests](https://openrouter.ai/docs/api/reference/limits).
+
+Pi writes to `reviews-pi/`. When any run in a comparison uses Pi, the dashboard shows only Pi rubric scores across all rows. Use `--judge-harness direct` to view or resume legacy reviews in `reviews/`.
 
 ## Delayed outcomes
 
@@ -64,7 +78,7 @@ The pilot reports per-question means and coverage separately. The market referen
 
 Online searches previously surfaced updates written after the event. In the HLE–T1 and AL qualification cases, the model explicitly rejected exposed outcomes and chose the opposite answers. Both runs remained contaminated. The [earlier protocol and incident notes](https://github.com/nikuquwona/lol-competition-bench/blob/db3072bb51de1a037eaad991bca8dacaead64224/README.en.md) describe the legacy `./bench forecasting` workflow.
 
-Each question starts a fresh Harbor trial and session, even within a series. Analysts read the frozen evidence on demand. The [isolation test](tests/harbor_isolation_smoke.py) checks files and prompts across two concurrent trials using the real Codex CLI with a simulated model. Market prices, target outcomes and rubrics stay outside the agent workspace. A model reviews anonymous submissions and relevant evidence directly. The project has yet to integrate Harbor's [AgentJudge](https://docs.harborframework.com/rewardkit/judge-criteria).
+Each question starts a fresh Harbor trial and session, even within a series. Analysts read the frozen evidence on demand. The [isolation test](tests/harbor_isolation_smoke.py) checks files and prompts across two concurrent trials using the real Codex CLI with a simulated model. Market prices, target outcomes and rubrics stay outside the agent workspace. The [Harbor Pi judge](forecasting/offline/pi_judge.py) receives anonymous submissions without entrant identities, analyst traces, outcomes or market prices.
 
 [ATIF](https://github.com/harbor-framework/harbor/blob/main/rfcs/0001-trajectory-format.md) captures the steps the adapter preserves. The dashboard omits the optional `reasoning_content` field. For the messages sent to the model, inspect the private `wire/<question-id>/model-context.jsonl` journal. It stores request and response bodies after gateway processing, subject to size limits.
 

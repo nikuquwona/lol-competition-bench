@@ -113,15 +113,17 @@ function disagreements(review){
 function toolbar(c){
   const controls=select('question','选择题目',run().cases.map((x,i)=>{
     const n=state.page==='judge'?disagreements(x.review).filter(Boolean).length:0;
-    return [i,matchName(x)+(n?' · '+n+' 项有分歧':'')];
+    const suffix=state.page==='judge'&&x.review?' · 已盲审':'';
+    return [i,matchName(x)+(n?' · '+n+' 项有分歧':suffix)];
   }),state.q)+agentSelect();
   return `<div class="toolbar row"><div class="crumb"><a href="#overview">${esc(event)}</a>${icon('right',14)}<h1>${esc(matchName(c))}</h1>${status(c)}</div><div class="controls">${controls}</div></div>`;
 }
 const textView=(html,raw)=>state.source?`<pre class="raw">${esc(raw)}</pre>`:`<div class="prose">${html}</div>`;
 const sourceToggle=()=>`<button class="quiet" data-action="source">${icon(state.source?'read':'code')}${state.source?'阅读模式':'查看原文'}</button>`;
+const judgeName=v=>(v.harness==='pi'?'Pi '+v.version+' · ':'')+(v.simulated?'模拟模型':v.model);
 function verdict(v){
   if(!v)return '<p class="empty">还没有盲审结果</p>';
-  return `<div class="judgehead"><div><strong>${esc(v.model)}</strong><p class="muted">每项取 ${v.samples.length} 次盲审多数票 · ${v.calibrated?'已校准':'尚未校准'}</p></div>
+  return `<div class="judgehead"><div><strong>${esc(judgeName(v))}</strong><p class="muted">每项取 ${v.samples.length} 次盲审多数票 · ${v.calibrated?'已校准':'尚未校准'}</p></div>
     <button class="quiet" data-action="judge">裁判轨迹 ${icon("right")}</button><b>${v.rubric} / 100</b></div>
     ${v.criteria.map((criterion,i)=>`<details class="criterion" ${i===0?'open':''}><summary>
       <span class="ordinal">${pad(i+1)}</span><b>${esc(criterion)}</b><strong>${v.points[i]} 分</strong>${icon('down',15)}</summary>
@@ -260,7 +262,8 @@ function judge(){
   const c=question(), review=c.review, t=c.judge_trace;
   if(!review||!t) return `<div class="wrap">${toolbar(c)}<section class="panel empty">${c.failure?'没有有效答卷，本次未发起盲审。':!c.needs_brief?'本题只提交概率，无需盲审。':!review?'当前配置暂无已完成的盲审。':'历史评审保留了各项判定，未记录原始模型调用。'}<br><button class="quiet" data-action="review">查看单题复盘</button></section></div>`;
   const i=state.vote, call=t.calls[i], votes=review.samples[i];
-  const request=t.request, [sys,user]=request.messages, packet=JSON.parse(user.content);
+  const pi=t.harness==='pi', request=t.request, [sys,user]=request?.messages||[];
+  const packet=pi?null:JSON.parse(user.content);
   const format=n=>n==null?'—':n.toLocaleString();
   const details=(label,body,open=false)=>`<details class="jblock" ${open?'open':''}><summary>${esc(label)}${icon('down')}</summary>${body}</details>`;
   const raw=s=>`<pre class="raw">${esc(s)}</pre>`;
@@ -270,8 +273,28 @@ function judge(){
     <span>第 ${j+1} 票<small>${x?esc(when(x.started)):'缺少原始记录'}</small></span><b>${passed(review.samples[j])} / ${votes.length} 通过</b></button>`).join('');
   const decisions=votes.map((v,n)=>`<div class="jdecision">
     <span class="badge ${v.pass_check?'hit':'miss'}">${v.pass_check?'通过':'未通过'}</span>${split[n]?'<span class="badge">有分歧</span>':''}<b>${esc(review.criteria[n])}</b>
+    ${v.quote?`<blockquote class="quoted">${esc(v.quote)}</blockquote>`:''}
     ${textView(v.html,v.reason)}</div>`).join('');
-  const content=call?`<div class="jstats">
+  function piContent(){
+    const {trace}=call, steps=trace.steps;
+    const actions=steps.flatMap(s=>s.tools);
+    const events=steps.filter(s=>s.source!=='user').map(s=>{
+      const label=s.tools.map(tool=>tool.name).join(' · ')||'裁判消息';
+      const tools=s.tools.map(tool=>`<div class="meta">调用参数</div>${raw(toolText(tool))}<div class="meta">工具返回</div>${raw(tool.output)}`).join('');
+      const body=(s.message?textView(s.html,s.message):'')+tools+(s.observations||[]).map(raw).join('');
+      return details('#'+s.id+'　'+label,body);
+    }).join('');
+    return `<div class="jstats">
+       <span>Trial 耗时 <b>${(call.elapsed_ms/1000).toFixed(1)} s</b></span>
+       <span>模型请求 <b>${format(call.calls)}</b></span>
+       <span>工具调用 <b>${actions.length}</b></span>
+       <span>可查对局 <b>${format(review.games)}</b></span></div>
+       ${details('01　评审任务与匿名答卷',raw(steps.find(s=>s.source==='user')?.message)+raw(c.instruction)+raw(JSON.stringify({probabilities:c.probabilities},null,2))+textView(c.brief_html,c.brief))}
+       ${details('02　Pi 执行轨迹 · '+trace.schema,'<p class="meta">会话 '+esc(trace.session)+'</p>'+events,true)}
+       ${details('03　裁判逐项判定 · 第 '+(i+1)+' 票',decisions,true)}
+       ${details('04　grade.json 原文',raw(call.content))}`;
+  }
+  const content=pi?piContent():call?`<div class="jstats">
     <span>耗时 <b>${(call.elapsed_ms/1000).toFixed(1)} s</b></span>
     <span>输入 tokens <b>${format(call.usage.prompt_tokens)}</b></span>
     <span>输出 tokens <b>${format(call.usage.completion_tokens)}</b></span>
@@ -285,13 +308,13 @@ function judge(){
   return `<div class="wrap">${toolbar(c)}
     <div class="columns">
       <aside class="panel prediction votes">
-        <h3>盲审投票</h3><div class="meta">相同输入 · 三次独立请求 · 无工具调用</div>
+        <h3>盲审投票</h3><div class="meta">${pi?'同一份资料 · 三个独立 Pi 会话':'相同输入 · 三次独立请求 · 无工具调用'}</div>
         <div class="vote-list">${timeline}</div>
         <div class="row jtotal"><h3>逐项多数票</h3><strong>${review.rubric} / 100</strong></div>
         <div class="meta">${split.some(Boolean)?'三票在 '+split.filter(Boolean).length+' 项上有分歧。':'三票判定完全一致。'}每项 20 分，引用不足两局时首项为零。</div>
         <button class="primary" data-action="allvotes">对照三票判定 ${icon('right')}</button>
       </aside>
-      <article class="panel reading"><div class="row paperHead"><h3>${esc(review.model)} · 第 ${i+1} 票</h3>${sourceToggle()}</div>
+      <article class="panel reading"><div class="row paperHead"><h3>${esc(judgeName(review))} · 第 ${i+1} 票</h3>${sourceToggle()}</div>
         <section id="detail">${content}</section>
       </article>
     </div></div>`;
@@ -313,6 +336,10 @@ function reset(){
 function go(page,params){
   state.page=page;
   reset();
+  if(page==='judge'&&!params.has('case')&&!location.hash&&!question().judge_trace){
+    const first=run().cases.findIndex(c=>c.judge_trace);
+    if(first>=0)state.q=first;
+  }
   if(page==='judge'&&params.has('case')){
     const runIndex=Number(params.get('run')), vote=Number(params.get('vote'))-1;
     const q=runs[runIndex]?.cases.findIndex(c=>c.id===params.get('case'));

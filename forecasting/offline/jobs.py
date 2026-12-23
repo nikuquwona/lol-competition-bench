@@ -36,15 +36,20 @@ def launch(source, root, harness, model, workers):
     if harness == "oracle":
         harbor([*args, "-a", "oracle"])
         return
+    run_native(root, args, harness, model, manifest["items"], "DEEPSEEK_API_KEY")
+
+
+def run_native(root, args, harness, model, keys, secret_name):
+    """Only the gateway service receives the selected upstream credential."""
     dummy_key = AGENTS[harness][-1]
-    args += adapter_args(harness, model)
-    for key in manifest["items"]:
+    for key in keys:
         (root / "wire" / key).mkdir(mode=0o700, parents=True)
     with tempfile.TemporaryDirectory(prefix="lol-offline-") as secrets:
-        credential = Path(secrets) / "DEEPSEEK_API_KEY"
-        credential.write_text(os.environ["DEEPSEEK_API_KEY"])
-        credential.chmod(0o600)
-        harbor(args, BENCH_SECRETS_DIR=secrets, BENCH_WIRE_DIR=str(root / "wire"),
+        if secret_name:
+            credential = Path(secrets) / secret_name
+            credential.write_text(os.environ[secret_name])
+            credential.chmod(0o600)
+        harbor([*args, *adapter_args(harness, model)], BENCH_SECRETS_DIR=secrets, BENCH_WIRE_DIR=str(root / "wire"),
                **{dummy_key: "bench-isolated"})
 
 
@@ -67,7 +72,7 @@ def verify_inputs(root):
     return manifest
 
 
-def inference_calls(journal, model, *, failed):
+def inference_calls(journal, model, *, failed, provider="deepseek"):
     if failed and not journal.exists():
         return 0
     requests, successes = set(), set()
@@ -76,7 +81,7 @@ def inference_calls(journal, model, *, failed):
             event = json.loads(line)
             if event.get("route") in ("/bench/fetch", "/bench/search"):
                 raise ValueError("Online retrieval in offline run")
-            if (event.get("type") == "request" and event.get("provider") == "deepseek"
+            if (event.get("type") == "request" and event.get("provider") == provider
                     and event.get("model") == model):
                 requests.add(event["call_id"])
             if event.get("type") == "response" and event.get("status") == 200:
@@ -86,10 +91,10 @@ def inference_calls(journal, model, *, failed):
     return len(requests)
 
 
-def attest(root, key, path, harness, model, *, failed=False):
+def attest(root, key, path, harness, model, *, failed=False, provider="deepseek"):
     from harbor.models.trajectories import Trajectory
     agent, _, version, _, _ = AGENTS[harness]
-    calls = inference_calls(root / "wire" / key / "model-context.jsonl", model, failed=failed)
+    calls = inference_calls(root / "wire" / key / "model-context.jsonl", model, failed=failed, provider=provider)
     folder = path / "agent"
     trace_path = folder / "trajectory.json"
     if harness in ("mcode", "dsh") and not trace_path.exists() and (folder / f"{harness}.jsonl").is_file():

@@ -16,11 +16,11 @@
   <polyline points="590,298 590,1077" fill="none" stroke="#ccdae6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="8 8" />
   <rect x="739" y="208" width="262" height="89" rx="16" fill="#f4f1fe" stroke="#dcd5f3" stroke-width="2" stroke-dasharray="none" />
   <text x="870.0" y="244.6" fill="#7461a6" class="normal" text-anchor="middle" font-size="25" font-weight="600" data-limit="250">简报盲审</text>
-  <text x="870.0" y="277.2" fill="#43596f" class="mono" text-anchor="middle" font-size="18" font-weight="400" data-limit="252">review.py</text>
+  <text x="870.0" y="277.2" fill="#43596f" class="mono" text-anchor="middle" font-size="18" font-weight="400" data-limit="252">pi_judge.py</text>
   <polyline points="870,298 870,1077" fill="none" stroke="#ccdae6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="8 8" />
   <rect x="1019" y="208" width="262" height="89" rx="16" fill="#fdf0f1" stroke="#f2d5d8" stroke-width="2" stroke-dasharray="none" />
-  <text x="1150.0" y="244.6" fill="#b15f6d" class="normal" text-anchor="middle" font-size="25" font-weight="600" data-limit="250">裁判模型</text>
-  <text x="1150.0" y="277.2" fill="#43596f" class="mono" text-anchor="middle" font-size="18" font-weight="400" data-limit="252">DeepSeek V4 Pro</text>
+  <text x="1150.0" y="244.6" fill="#b15f6d" class="normal" text-anchor="middle" font-size="25" font-weight="600" data-limit="250">Harbor Pi</text>
+  <text x="1150.0" y="277.2" fill="#43596f" class="mono" text-anchor="middle" font-size="18" font-weight="400" data-limit="252">Trial + Gateway</text>
   <polyline points="1150,298 1150,1077" fill="none" stroke="#ccdae6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="8 8" />
   <rect x="1299" y="208" width="262" height="89" rx="16" fill="#eaf8f4" stroke="#bee3d8" stroke-width="2" stroke-dasharray="none" />
   <text x="1430.0" y="244.6" fill="#287b70" class="normal" text-anchor="middle" font-size="25" font-weight="600" data-limit="250">Harbor 复评</text>
@@ -38,34 +38,34 @@
   <polyline points="590,369 870,369" fill="none" stroke="#4176b1" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="none" />
   <path d="M870 369l-14 -7l0 14Z" fill="#4176b1" />
   <rect x="598.0" y="327" width="264" height="36" fill="#fff" />
-  <text x="730.0" y="350.9" fill="#4176b1" class="normal" text-anchor="middle" font-size="20" font-weight="600" data-limit="264">review()   →   review_all()</text>
+  <text x="730.0" y="350.9" fill="#4176b1" class="normal" text-anchor="middle" font-size="20" font-weight="600" data-limit="264">review()   →   review_pi()</text>
   <polyline points="74,399 410,399" fill="none" stroke="#edf1f6" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="none" />
   <rect x="72" y="416" width="46" height="36" rx="10" fill="#f4f1fe" stroke="#dcd5f3" stroke-width="2" stroke-dasharray="none" />
   <text x="95.0" y="440.2" fill="#7461a6" class="mono" text-anchor="middle" font-size="18" font-weight="600" data-limit="44">02</text>
-  <text x="136" y="438.9" fill="#283f58" class="normal" text-anchor="start" font-size="23" font-weight="600" data-limit="295">按题生成审稿请求</text>
-  <text x="136" y="470.5" fill="#43596f" class="normal" text-anchor="start" font-size="19" font-weight="400" data-limit="296">附上答卷、证据和五条标准</text>
+  <text x="136" y="438.9" fill="#283f58" class="normal" text-anchor="start" font-size="23" font-weight="600" data-limit="295">编译独立裁判任务</text>
+  <text x="136" y="470.5" fill="#43596f" class="normal" text-anchor="start" font-size="19" font-weight="400" data-limit="296">匿名答卷、全量对局与五条标准</text>
   <polyline points="870,423 917,423 917,456 870,456" fill="none" stroke="#7461a6" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="none" />
   <path d="M870 456l14 7l0 -14Z" fill="#7461a6" />
   <rect x="940.0" y="425" width="470" height="36" fill="#fff" />
-  <text x="1175.0" y="448.9" fill="#7461a6" class="normal" text-anchor="middle" font-size="20" font-weight="600" data-limit="470">packet()   →   RewardKit build_prompt()</text>
+  <text x="1175.0" y="448.9" fill="#7461a6" class="normal" text-anchor="middle" font-size="20" font-weight="600" data-limit="470">build_task()   →   configure_native()</text>
   <polyline points="74,487 410,487" fill="none" stroke="#edf1f6" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="none" />
   <rect x="72" y="504" width="46" height="36" rx="10" fill="#f4f1fe" stroke="#dcd5f3" stroke-width="2" stroke-dasharray="none" />
   <text x="95.0" y="528.2" fill="#7461a6" class="mono" text-anchor="middle" font-size="18" font-weight="600" data-limit="44">03</text>
-  <text x="136" y="526.9" fill="#283f58" class="normal" text-anchor="start" font-size="23" font-weight="600" data-limit="295">逐票独立请求</text>
-  <text x="136" y="558.5" fill="#43596f" class="normal" text-anchor="start" font-size="19" font-weight="400" data-limit="296">直接调用模型，每份简报三票</text>
+  <text x="136" y="526.9" fill="#283f58" class="normal" text-anchor="start" font-size="23" font-weight="600" data-limit="295">启动三次独立盲审</text>
+  <text x="136" y="558.5" fill="#43596f" class="normal" text-anchor="start" font-size="19" font-weight="400" data-limit="296">Pi 自行查阅资料并复算统计</text>
   <polyline points="870,545 1150,545" fill="none" stroke="#7461a6" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="none" />
   <path d="M1150 545l-14 -7l0 14Z" fill="#7461a6" />
   <rect x="878.0" y="503" width="264" height="36" fill="#fff" />
-  <text x="1010.0" y="526.9" fill="#7461a6" class="normal" text-anchor="middle" font-size="20" font-weight="600" data-limit="264">vote()   →   deepseek()</text>
+  <text x="1010.0" y="526.9" fill="#7461a6" class="normal" text-anchor="middle" font-size="20" font-weight="600" data-limit="264">jobs.run_native()</text>
   <polyline points="74,575 410,575" fill="none" stroke="#edf1f6" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="none" />
   <rect x="72" y="592" width="46" height="36" rx="10" fill="#f4f1fe" stroke="#dcd5f3" stroke-width="2" stroke-dasharray="none" />
   <text x="95.0" y="616.2" fill="#7461a6" class="mono" text-anchor="middle" font-size="18" font-weight="600" data-limit="44">04</text>
-  <text x="136" y="614.9" fill="#283f58" class="normal" text-anchor="start" font-size="23" font-weight="600" data-limit="295">保存每票判定和理由</text>
+  <text x="136" y="614.9" fill="#283f58" class="normal" text-anchor="start" font-size="23" font-weight="600" data-limit="295">核对原文与判定</text>
   <text x="136" y="646.5" fill="#43596f" class="normal" text-anchor="start" font-size="19" font-weight="400" data-limit="296">逐项多数表决，再检查引用</text>
   <polyline points="1150,633 590,633" fill="none" stroke="#7461a6" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="8 8" />
   <path d="M590 633l14 7l0 -14Z" fill="#7461a6" />
   <rect x="598.0" y="591" width="544" height="36" fill="#fff" />
-  <text x="870.0" y="614.9" fill="#7461a6" class="normal" text-anchor="middle" font-size="20" font-weight="600" data-limit="544">request.json   +   sample-*.json     →     aggregate()     →     result.json</text>
+  <text x="870.0" y="614.9" fill="#7461a6" class="normal" text-anchor="middle" font-size="20" font-weight="600" data-limit="544">grade.json   +   ATIF    →    aggregate()    →    result.json</text>
   <polyline points="74,663 410,663" fill="none" stroke="#edf1f6" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="none" />
   <rect x="72" y="680" width="46" height="36" rx="10" fill="#eff6ff" stroke="#cbdef4" stroke-width="2" stroke-dasharray="none" />
   <text x="95.0" y="704.2" fill="#4176b1" class="mono" text-anchor="middle" font-size="18" font-weight="600" data-limit="44">05</text>

@@ -11,7 +11,7 @@ import unittest
 from unittest.mock import patch
 
 from forecasting.core import load, write_once
-from forecasting.offline import jobs, scoring, review
+from forecasting.offline import jobs, pi_judge, scoring, review
 from forecasting.offline.dataset import DEFAULT, POLICY, freeze, digest, check_evidence
 from forecasting.offline.report import collect, judge_trace, prose, report, trace_view
 from forecasting.offline.trajectories import export_cli_trace
@@ -244,6 +244,100 @@ class FiveTasks(unittest.TestCase):
         self.assertTrue((folder / trials[0].parent.name / "result.json").exists())
         self.assertTrue(report(self.root).is_file())
 
+    def test_pi_provider_and_grade_validation(self):
+        self.assertEqual(pi_judge.route("openrouter/z-ai/glm-5.3:free"), ("openrouter-free", "z-ai/glm-5.3:free"))
+        self.assertEqual(pi_judge.route("deepseek/deepseek-v4-pro"), ("live", "deepseek-v4-pro"))
+        for model in ("openrouter/z-ai/glm-5.3", "openrouter/free", "openrouter/auto", "deepseek/a/b"):
+            with self.assertRaises(ValueError):
+                pi_judge.route(model)
+        with patch.dict(os.environ, {"DEEPSEEK_API_KEY": "not-for-openrouter"}, clear=True):
+            with self.assertRaisesRegex(ValueError, "OPENROUTER_API_KEY"):
+                pi_judge.required_key("openrouter-free")
+        file = self.tmp / "grade.json"
+        result = {f"c{i}": dict(quote="简报引用了两局", reasoning="核对后成立", score="yes") for i in range(5)}
+        file.write_text(json.dumps(result))
+        self.assertEqual(len(pi_judge.parse_grade(file, "简报引用了两局。")), 5)
+        for override in ({"score": 1}, {"quote": "虚构的简报片段"}, {"reasoning": ""}, {"quote": ""}):
+            file.write_text(json.dumps(dict(result, c1={**result["c1"], **override})))
+            with self.assertRaises(ValueError):
+                pi_judge.parse_grade(file, "简报引用了两局。")
+        file.write_text('{"c0": {}, "c0": {}}')
+        with self.assertRaisesRegex(ValueError, "Duplicate"):
+            pi_judge.parse_grade(file, "简报引用了两局。")
+
+    def test_default_pi_blind_review_isolated_and_resumable(self):
+        self.fake_trials()
+        jobs.seal(self.root)
+        key = "worlds-2026-quarterfinal-blg-dk"
+        model = "openrouter/z-ai/glm-5.3:free"
+        folder = self.root / "reviews-pi" / key
+        attempts = []
+
+        def fake_run(batch, args, harness, name, pending, secret):
+            self.assertEqual((harness, name, secret), ("pi", "z-ai/glm-5.3:free", "OPENROUTER_API_KEY"))
+            self.assertEqual(args[args.index("-n") + 1], 1)
+            attempts.append(len(pending))
+            for i, task in enumerate(pending):
+                env = batch / "tasks" / task / "environment"
+                services = load(env / "docker-compose.yaml")["services"]
+                self.assertEqual(services["main"]["network_mode"], "none")
+                self.assertEqual(services["gateway"]["command"][:3], [name, "openrouter-free", "offline"])
+                self.assertNotIn("secret-value", str(services))
+                data = env / "data"
+                self.assertEqual({f.name for f in data.iterdir()}, {
+                    "README.md", "games.jsonl", "question.json", "instruction.md", "brief.md", "prediction.json"})
+                self.assertEqual((data / "games.jsonl").read_bytes(),
+                                 (self.root / "frozen" / key / "games.jsonl").read_bytes())
+                self.assertNotIn("id", load(data / "question.json"))
+                self.assertNotIn("Diagnostic", (env.parent / "instruction.md").read_text())
+                trial = batch / "jobs/judge" / (task + "__test")
+                write_once(trial / "result.json", dict(task_name=task, started_at="2026-01-01T00:00:00Z",
+                                                       finished_at="2026-01-01T00:00:03Z"))
+                trace = dict(schema_version="ATIF-v1.7", session_id=batch.name + task,
+                             agent=dict(name="pi", version=pi_judge.AGENTS["pi"][2]),
+                             steps=[dict(source="user", step_id=1, message="review"),
+                                    dict(source="agent", step_id=2, message="",
+                                         tool_calls=[dict(tool_call_id="a", function_name="bash",
+                                                          arguments={"command": "python3 check.py"})])])
+                write_once(trial / "agent/trajectory.json", trace)
+                journal = batch / "wire" / task / "model-context.jsonl"
+                journal.parent.mkdir(parents=True)
+                journal.write_text("\n".join(map(json.dumps, [
+                    dict(type="request", call_id="1", provider="openrouter", model=name),
+                    dict(type="response", call_id="1", status=200)])))
+                quote = "wrong quote" if len(attempts) == 1 and i == 1 else "Diagnostic"
+                write_once(trial / "artifacts/app/grade.json", {
+                    f"c{j}": dict(score="yes", reasoning="sample", quote=quote) for j in range(5)})
+
+        with patch.dict(os.environ, OPENROUTER_API_KEY="secret-value", OPEN_ROUTER_API_KEY=""), \
+             patch.object(jobs, "run_native", side_effect=fake_run):
+            with self.assertRaisesRegex(ValueError, "1 Pi votes pending"):
+                review.review(self.root, model, case=key)
+            self.assertFalse((folder / "result.json").exists())
+            review.review(self.root, model, case=key)
+            review.review(self.root, model, case=key)
+            with self.assertRaisesRegex(ValueError, "mix"):
+                review.review(self.root, "deepseek/deepseek-v4-pro", case=key)
+        self.assertEqual(attempts, [3, 1])
+        self.assertEqual(collect(self.root, "direct")["metrics"]["rubric"]["n"], 0)
+        self.assertEqual(collect(self.root)["metrics"]["rubric"]["n"], 1)
+        page = report(self.root).read_text()
+        self.assertIn("python3 check.py", page)
+        self.assertNotIn("secret-value", page)
+        self.assertNotIn("python3 check.py", (self.root / "summary.json").read_text())
+        legacy = self.tmp / "legacy"
+        shutil.copytree(self.root, legacy, ignore=shutil.ignore_patterns("reviews-pi"))
+        write_once(legacy / "reviews" / key / "result.json",
+                   dict(model="direct", rubric=40, samples=[], criteria=[]))
+        report(legacy, [self.root])
+        self.assertEqual([r["metrics"]["rubric"]["n"] for r in load(legacy / "summary.json")], [0, 1])
+        report(legacy, [self.root], judge_harness="direct")
+        self.assertEqual([r["metrics"]["rubric"]["n"] for r in load(legacy / "summary.json")], [1, 0])
+        trial = pi_judge.checked_trial(folder, load(folder / "sample-0.json"))
+        (trial / "artifacts/app/grade.json").write_text("{}")
+        with self.assertRaisesRegex(ValueError, "Changed Pi"):
+            report(self.root)
+
     def test_judge_trace_is_real_anonymous_and_resumable(self):
         self.fake_trials()
         jobs.seal(self.root)
@@ -261,8 +355,8 @@ class FiveTasks(unittest.TestCase):
         model = "deepseek/deepseek-v4-pro"
         with patch.dict(os.environ, DEEPSEEK_API_KEY="test-secret", LITELLM_LOCAL_MODEL_COST_MAP="True"), \
              patch("urllib.request.urlopen", side_effect=respond) as api:
-            review.review(self.root, model)
-            review.review(self.root, model)
+            review.review(self.root, model, harness="direct")
+            review.review(self.root, model, harness="direct")
             self.assertEqual(api.call_count, 12)
         report(self.root)
         page = (self.root / "Judge.html").read_text()

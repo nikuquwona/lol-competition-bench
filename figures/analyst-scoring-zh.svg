@@ -30,23 +30,23 @@
   <text x="1323" y="539.5" fill="#43596f" class="normal" text-anchor="start" font-size="22" font-weight="400" data-limit="498">Brier Reward 衡量分布与赛果的差距</text>
   <text x="1323" y="572.5" fill="#43596f" class="normal" text-anchor="start" font-size="22" font-weight="400" data-limit="498">Hybrid Log 等权结合赛果和市场参考</text>
   <rect x="72" y="663" width="552" height="238" rx="20" fill="#f4f1fe" stroke="#dcd5f3" stroke-width="2" stroke-dasharray="none" />
-  <text x="99" y="703.4" fill="#7461a6" class="normal" text-anchor="start" font-size="20" font-weight="600" data-limit="498">B1    /    review.packet</text>
+  <text x="99" y="703.4" fill="#7461a6" class="normal" text-anchor="start" font-size="20" font-weight="600" data-limit="498">B1    /    pi_judge.build_task</text>
   <text x="99" y="753.8" fill="#283f58" class="normal" text-anchor="start" font-size="30" font-weight="600" data-limit="498">组装匿名材料</text>
   <text x="99" y="804.5" fill="#43596f" class="normal" text-anchor="start" font-size="22" font-weight="400" data-limit="498">题面、概率、短评和字段说明</text>
-  <text x="99" y="837.5" fill="#43596f" class="normal" text-anchor="start" font-size="22" font-weight="400" data-limit="498">双方参赛的对局及额外引用的对局</text>
+  <text x="99" y="837.5" fill="#43596f" class="normal" text-anchor="start" font-size="22" font-weight="400" data-limit="498">本题全部冻结对局，以只读文件提供</text>
   <text x="99" y="870.5" fill="#43596f" class="normal" text-anchor="start" font-size="22" font-weight="400" data-limit="498">排除模型身份、赛果、市场参考和轨迹</text>
   <rect x="684" y="663" width="552" height="238" rx="20" fill="#f4f1fe" stroke="#dcd5f3" stroke-width="2" stroke-dasharray="none" />
-  <text x="711" y="703.4" fill="#7461a6" class="normal" text-anchor="start" font-size="20" font-weight="600" data-limit="498">B2    /    当前实现   ·   review.vote</text>
-  <text x="711" y="753.8" fill="#283f58" class="normal" text-anchor="start" font-size="30" font-weight="600" data-limit="498">裁判模型直接盲审</text>
-  <text x="711" y="804.5" fill="#43596f" class="normal" text-anchor="start" font-size="22" font-weight="400" data-limit="498">由模型阅读材料和本题五条评分标准</text>
-  <text x="711" y="837.5" fill="#43596f" class="normal" text-anchor="start" font-size="22" font-weight="400" data-limit="498">DeepSeek 接口或 RewardKit LLMJudge</text>
-  <text x="711" y="870.5" fill="#43596f" class="normal" text-anchor="start" font-size="22" font-weight="400" data-limit="498">独立评三次，每次逐条给出是非和理由</text>
+  <text x="711" y="703.4" fill="#7461a6" class="normal" text-anchor="start" font-size="20" font-weight="600" data-limit="498">B2    /    pi_judge.review_pi</text>
+  <text x="711" y="753.8" fill="#283f58" class="normal" text-anchor="start" font-size="30" font-weight="600" data-limit="498">Pi 独立盲审三次</text>
+  <text x="711" y="804.5" fill="#43596f" class="normal" text-anchor="start" font-size="22" font-weight="400" data-limit="498">每票一个 Harbor Trial 和会话</text>
+  <text x="711" y="837.5" fill="#43596f" class="normal" text-anchor="start" font-size="22" font-weight="400" data-limit="498">用 Python 按需查证和复算</text>
+  <text x="711" y="870.5" fill="#43596f" class="normal" text-anchor="start" font-size="22" font-weight="400" data-limit="498">提交五项判定、简报引文与核验理由</text>
   <rect x="1296" y="663" width="552" height="238" rx="20" fill="#f4f1fe" stroke="#dcd5f3" stroke-width="2" stroke-dasharray="none" />
   <text x="1323" y="703.4" fill="#7461a6" class="normal" text-anchor="start" font-size="20" font-weight="600" data-limit="498">B3    /    review.aggregate</text>
   <text x="1323" y="753.8" fill="#283f58" class="normal" text-anchor="start" font-size="30" font-weight="600" data-limit="498">短评得分与依据</text>
   <text x="1323" y="804.5" fill="#43596f" class="normal" text-anchor="start" font-size="22" font-weight="400" data-limit="498">每项两票通过即得 20 分，满分 100</text>
   <text x="1323" y="837.5" fill="#43596f" class="normal" text-anchor="start" font-size="22" font-weight="400" data-limit="498">引用不足两局，首项计零分</text>
-  <text x="1323" y="870.5" fill="#43596f" class="normal" text-anchor="start" font-size="22" font-weight="400" data-limit="498">保存各次评语、引用和逐项得分</text>
+  <text x="1323" y="870.5" fill="#43596f" class="normal" text-anchor="start" font-size="22" font-weight="400" data-limit="498">保存每票 ATIF、理由与逐项得分</text>
   <polyline points="624,484.5 684,484.5" fill="none" stroke="#93aabe" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="none" />
   <path d="M684 484.5l-14 -7l0 14Z" fill="#93aabe" />
   <polyline points="1236,484.5 1296,484.5" fill="none" stroke="#93aabe" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="none" />
@@ -60,12 +60,12 @@
   <polyline points="120,303 120,333 36,333 36,782 72,782" fill="none" stroke="#93aabe" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="none" />
   <path d="M72 782l-14 -7l0 14Z" fill="#93aabe" />
   <rect x="72" y="953" width="1776" height="128" rx="20" fill="#f4f7fa" stroke="#dbe4ed" stroke-width="2" stroke-dasharray="10 8" />
-  <text x="101" y="998.2" fill="#637991" class="normal" text-anchor="start" font-size="24" font-weight="600" data-limit="480">可选扩展   /   尚未接入</text>
-  <text x="101" y="1044.9" fill="#283f58" class="normal" text-anchor="start" font-size="29" font-weight="600" data-limit="480">RewardKit AgentJudge</text>
-  <text x="590" y="999.9" fill="#43596f" class="normal" text-anchor="start" font-size="23" font-weight="400" data-limit="1220">可让 Codex 或 Claude Code 在单独的评审容器中按需查阅本题材料，运行脚本复算证据。</text>
-  <text x="590" y="1042.9" fill="#43596f" class="normal" text-anchor="start" font-size="23" font-weight="400" data-limit="1220">若采用这条路径，只替换 B2。每次评审独立运行，沿用现有评分标准和计票规则。</text>
+  <text x="101" y="998.2" fill="#637991" class="normal" text-anchor="start" font-size="24" font-weight="600" data-limit="480">兼容模式   /   --judge-harness direct</text>
+  <text x="101" y="1044.9" fill="#283f58" class="normal" text-anchor="start" font-size="29" font-weight="600" data-limit="480">旧版直连裁判</text>
+  <text x="590" y="999.9" fill="#43596f" class="normal" text-anchor="start" font-size="23" font-weight="400" data-limit="1220">直连模式使用筛选后的对局，历史结果保留在 reviews/，可单独查看。</text>
+  <text x="590" y="1042.9" fill="#43596f" class="normal" text-anchor="start" font-size="23" font-weight="400" data-limit="1220">Pi 评审单独保存在 reviews-pi/，未通过格式和引文检查的票可单独重跑。</text>
   <polyline points="960,901 960,953" fill="none" stroke="#93aabe" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="8 8" />
   <polyline points="72,1115 1848,1115" fill="none" stroke="#dbe4ed" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="none" />
   <text x="72" y="1161.2" fill="#637991" class="normal" text-anchor="start" font-size="21" font-weight="400" data-limit="1090">Worlds Classics 共 24 题。21 题要求短评，8 题有市场参考。汇总时逐项标明覆盖面。</text>
-  <text x="1848" y="1160.9" fill="#637991" class="mono" text-anchor="end" font-size="20" font-weight="400" data-limit="688">forecasting/offline/{jobs,scoring,review,report}.py</text>
+  <text x="1848" y="1160.9" fill="#637991" class="mono" text-anchor="end" font-size="20" font-weight="400" data-limit="688">forecasting/offline/{scoring,pi_judge,review}.py</text>
 </svg>

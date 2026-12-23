@@ -169,3 +169,6 @@ dialog>.row{padding:18px 22px;border-bottom:1px solid var(--line)}#explain{paddi
 }
 @media(max-width:380px){nav svg{display:none}}
 .scope{gap:12px;flex-wrap:wrap;margin:0 0 16px}.scope .toggle{margin:0;display:flex}.scope button{padding:7px 14px}
+.quoted{margin:12px 0 4px;padding:8px 14px;color:var(--muted);border-left:2px solid var(--lime);overflow-wrap:anywhere;white-space:pre-wrap}
+.jblock .jblock{margin-left:12px}
+.jblock .jblock summary{padding:9px 0;color:var(--muted);overflow-wrap:anywhere}

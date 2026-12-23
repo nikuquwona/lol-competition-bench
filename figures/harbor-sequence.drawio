@@ -865,7 +865,7 @@
         <mxCell id="n12" parent="a1" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;resizable=1;spacing=0;whiteSpace=nowrap;overflow=visible;align=center;verticalAlign=middle;fontFamily=Helvetica;fontSize=25;fontStyle=1;fontColor=#7461a6;" value="简报盲审">
           <mxGeometry x="6" y="12" width="250" height="32" as="geometry" />
         </mxCell>
-        <mxCell id="n13" parent="a1" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;resizable=1;spacing=0;whiteSpace=nowrap;overflow=visible;align=center;verticalAlign=middle;fontFamily=Menlo;fontSize=18;fontStyle=0;fontColor=#43596f;" value="review.py">
+        <mxCell id="n13" parent="a1" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;resizable=1;spacing=0;whiteSpace=nowrap;overflow=visible;align=center;verticalAlign=middle;fontFamily=Menlo;fontSize=18;fontStyle=0;fontColor=#43596f;" value="pi_judge.py">
           <mxGeometry x="5" y="49" width="252" height="28" as="geometry" />
         </mxCell>
         <mxCell edge="1" id="n14" parent="1" style="edgeStyle=none;rounded=0;html=0;strokeColor=#ccdae6;strokeWidth=2;endArrow=none;startArrow=none;startFill=1;endFill=1;endSize=5;startSize=5;dashed=1;">
@@ -877,10 +877,10 @@
         <mxCell id="a2" parent="1" vertex="1" style="rounded=1;absoluteArcSize=1;arcSize=32;fillColor=#fdf0f1;strokeColor=#f2d5d8;strokeWidth=2;container=1;collapsible=0;recursiveResize=0;connectable=1;dashed=0;dashPattern=5 4;" value="">
           <mxGeometry x="1019" y="208" width="262" height="89" as="geometry" />
         </mxCell>
-        <mxCell id="n15" parent="a2" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;resizable=1;spacing=0;whiteSpace=nowrap;overflow=visible;align=center;verticalAlign=middle;fontFamily=Helvetica;fontSize=25;fontStyle=1;fontColor=#b15f6d;" value="裁判模型">
+        <mxCell id="n15" parent="a2" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;resizable=1;spacing=0;whiteSpace=nowrap;overflow=visible;align=center;verticalAlign=middle;fontFamily=Helvetica;fontSize=25;fontStyle=1;fontColor=#b15f6d;" value="Harbor Pi">
           <mxGeometry x="6" y="12" width="250" height="32" as="geometry" />
         </mxCell>
-        <mxCell id="n16" parent="a2" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;resizable=1;spacing=0;whiteSpace=nowrap;overflow=visible;align=center;verticalAlign=middle;fontFamily=Menlo;fontSize=18;fontStyle=0;fontColor=#43596f;" value="DeepSeek V4 Pro">
+        <mxCell id="n16" parent="a2" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;resizable=1;spacing=0;whiteSpace=nowrap;overflow=visible;align=center;verticalAlign=middle;fontFamily=Menlo;fontSize=18;fontStyle=0;fontColor=#43596f;" value="Trial + Gateway">
           <mxGeometry x="5" y="49" width="252" height="28" as="geometry" />
         </mxCell>
         <mxCell edge="1" id="n17" parent="1" style="edgeStyle=none;rounded=0;html=0;strokeColor=#ccdae6;strokeWidth=2;endArrow=none;startArrow=none;startFill=1;endFill=1;endSize=5;startSize=5;dashed=1;">
@@ -946,7 +946,7 @@
         <mxCell id="n29" parent="1" vertex="1" style="fillColor=#ffffff;strokeColor=none;" value="">
           <mxGeometry x="598.0" y="327" width="264" height="36" as="geometry" />
         </mxCell>
-        <mxCell id="n30" parent="1" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;resizable=1;spacing=0;whiteSpace=nowrap;overflow=visible;align=center;verticalAlign=middle;fontFamily=Helvetica;fontSize=20;fontStyle=1;fontColor=#4176b1;" value="review()   →   review_all()">
+        <mxCell id="n30" parent="1" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;resizable=1;spacing=0;whiteSpace=nowrap;overflow=visible;align=center;verticalAlign=middle;fontFamily=Helvetica;fontSize=20;fontStyle=1;fontColor=#4176b1;" value="review()   →   review_pi()">
           <mxGeometry x="598.0" y="326" width="264" height="36" as="geometry" />
         </mxCell>
         <mxCell edge="1" id="n31" parent="1" style="edgeStyle=none;rounded=0;html=0;strokeColor=#edf1f6;strokeWidth=1.6;endArrow=none;startArrow=none;startFill=1;endFill=1;endSize=5;startSize=5;dashed=0;">
@@ -961,10 +961,10 @@
         <mxCell id="n32" parent="nm2" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;resizable=1;spacing=0;whiteSpace=nowrap;overflow=visible;align=center;verticalAlign=middle;fontFamily=Menlo;fontSize=18;fontStyle=1;fontColor=#7461a6;" value="02">
           <mxGeometry x="1" y="0" width="44" height="36" as="geometry" />
         </mxCell>
-        <mxCell id="n33" parent="1" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;resizable=1;spacing=0;whiteSpace=nowrap;overflow=visible;align=left;verticalAlign=middle;fontFamily=Helvetica;fontSize=23;fontStyle=1;fontColor=#283f58;" value="按题生成审稿请求">
+        <mxCell id="n33" parent="1" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;resizable=1;spacing=0;whiteSpace=nowrap;overflow=visible;align=left;verticalAlign=middle;fontFamily=Helvetica;fontSize=23;fontStyle=1;fontColor=#283f58;" value="编译独立裁判任务">
           <mxGeometry x="136" y="413" width="295" height="36" as="geometry" />
         </mxCell>
-        <mxCell id="n34" parent="1" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;resizable=1;spacing=0;whiteSpace=nowrap;overflow=visible;align=left;verticalAlign=middle;fontFamily=Helvetica;fontSize=19;fontStyle=0;fontColor=#43596f;" value="附上答卷、证据和五条标准">
+        <mxCell id="n34" parent="1" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;resizable=1;spacing=0;whiteSpace=nowrap;overflow=visible;align=left;verticalAlign=middle;fontFamily=Helvetica;fontSize=19;fontStyle=0;fontColor=#43596f;" value="匿名答卷、全量对局与五条标准">
           <mxGeometry x="136" y="450" width="296" height="28" as="geometry" />
         </mxCell>
         <mxCell edge="1" id="n35" parent="1" style="edgeStyle=none;rounded=0;html=0;strokeColor=#7461a6;strokeWidth=2.5;endArrow=block;startArrow=none;startFill=1;endFill=1;endSize=5;startSize=5;dashed=0;">
@@ -980,7 +980,7 @@
         <mxCell id="n36" parent="1" vertex="1" style="fillColor=#ffffff;strokeColor=none;" value="">
           <mxGeometry x="940.0" y="425" width="470" height="36" as="geometry" />
         </mxCell>
-        <mxCell id="n37" parent="1" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;resizable=1;spacing=0;whiteSpace=nowrap;overflow=visible;align=center;verticalAlign=middle;fontFamily=Helvetica;fontSize=20;fontStyle=1;fontColor=#7461a6;" value="packet()   →   RewardKit build_prompt()">
+        <mxCell id="n37" parent="1" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;resizable=1;spacing=0;whiteSpace=nowrap;overflow=visible;align=center;verticalAlign=middle;fontFamily=Helvetica;fontSize=20;fontStyle=1;fontColor=#7461a6;" value="build_task()   →   configure_native()">
           <mxGeometry x="940.0" y="424" width="470" height="36" as="geometry" />
         </mxCell>
         <mxCell edge="1" id="n38" parent="1" style="edgeStyle=none;rounded=0;html=0;strokeColor=#edf1f6;strokeWidth=1.6;endArrow=none;startArrow=none;startFill=1;endFill=1;endSize=5;startSize=5;dashed=0;">
@@ -995,10 +995,10 @@
         <mxCell id="n39" parent="nm3" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;resizable=1;spacing=0;whiteSpace=nowrap;overflow=visible;align=center;verticalAlign=middle;fontFamily=Menlo;fontSize=18;fontStyle=1;fontColor=#7461a6;" value="03">
           <mxGeometry x="1" y="0" width="44" height="36" as="geometry" />
         </mxCell>
-        <mxCell id="n40" parent="1" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;resizable=1;spacing=0;whiteSpace=nowrap;overflow=visible;align=left;verticalAlign=middle;fontFamily=Helvetica;fontSize=23;fontStyle=1;fontColor=#283f58;" value="逐票独立请求">
+        <mxCell id="n40" parent="1" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;resizable=1;spacing=0;whiteSpace=nowrap;overflow=visible;align=left;verticalAlign=middle;fontFamily=Helvetica;fontSize=23;fontStyle=1;fontColor=#283f58;" value="启动三次独立盲审">
           <mxGeometry x="136" y="501" width="295" height="36" as="geometry" />
         </mxCell>
-        <mxCell id="n41" parent="1" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;resizable=1;spacing=0;whiteSpace=nowrap;overflow=visible;align=left;verticalAlign=middle;fontFamily=Helvetica;fontSize=19;fontStyle=0;fontColor=#43596f;" value="直接调用模型，每份简报三票">
+        <mxCell id="n41" parent="1" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;resizable=1;spacing=0;whiteSpace=nowrap;overflow=visible;align=left;verticalAlign=middle;fontFamily=Helvetica;fontSize=19;fontStyle=0;fontColor=#43596f;" value="Pi 自行查阅资料并复算统计">
           <mxGeometry x="136" y="538" width="296" height="28" as="geometry" />
         </mxCell>
         <mxCell edge="1" id="n42" parent="1" style="edgeStyle=none;rounded=0;html=0;strokeColor=#7461a6;strokeWidth=2.8;endArrow=block;startArrow=none;startFill=1;endFill=1;endSize=5;startSize=5;dashed=0;">
@@ -1010,7 +1010,7 @@
         <mxCell id="n43" parent="1" vertex="1" style="fillColor=#ffffff;strokeColor=none;" value="">
           <mxGeometry x="878.0" y="503" width="264" height="36" as="geometry" />
         </mxCell>
-        <mxCell id="n44" parent="1" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;resizable=1;spacing=0;whiteSpace=nowrap;overflow=visible;align=center;verticalAlign=middle;fontFamily=Helvetica;fontSize=20;fontStyle=1;fontColor=#7461a6;" value="vote()   →   deepseek()">
+        <mxCell id="n44" parent="1" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;resizable=1;spacing=0;whiteSpace=nowrap;overflow=visible;align=center;verticalAlign=middle;fontFamily=Helvetica;fontSize=20;fontStyle=1;fontColor=#7461a6;" value="jobs.run_native()">
           <mxGeometry x="878.0" y="502" width="264" height="36" as="geometry" />
         </mxCell>
         <mxCell edge="1" id="n45" parent="1" style="edgeStyle=none;rounded=0;html=0;strokeColor=#edf1f6;strokeWidth=1.6;endArrow=none;startArrow=none;startFill=1;endFill=1;endSize=5;startSize=5;dashed=0;">
@@ -1025,7 +1025,7 @@
         <mxCell id="n46" parent="nm4" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;resizable=1;spacing=0;whiteSpace=nowrap;overflow=visible;align=center;verticalAlign=middle;fontFamily=Menlo;fontSize=18;fontStyle=1;fontColor=#7461a6;" value="04">
           <mxGeometry x="1" y="0" width="44" height="36" as="geometry" />
         </mxCell>
-        <mxCell id="n47" parent="1" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;resizable=1;spacing=0;whiteSpace=nowrap;overflow=visible;align=left;verticalAlign=middle;fontFamily=Helvetica;fontSize=23;fontStyle=1;fontColor=#283f58;" value="保存每票判定和理由">
+        <mxCell id="n47" parent="1" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;resizable=1;spacing=0;whiteSpace=nowrap;overflow=visible;align=left;verticalAlign=middle;fontFamily=Helvetica;fontSize=23;fontStyle=1;fontColor=#283f58;" value="核对原文与判定">
           <mxGeometry x="136" y="589" width="295" height="36" as="geometry" />
         </mxCell>
         <mxCell id="n48" parent="1" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;resizable=1;spacing=0;whiteSpace=nowrap;overflow=visible;align=left;verticalAlign=middle;fontFamily=Helvetica;fontSize=19;fontStyle=0;fontColor=#43596f;" value="逐项多数表决，再检查引用">
@@ -1040,7 +1040,7 @@
         <mxCell id="n50" parent="1" vertex="1" style="fillColor=#ffffff;strokeColor=none;" value="">
           <mxGeometry x="598.0" y="591" width="544" height="36" as="geometry" />
         </mxCell>
-        <mxCell id="n51" parent="1" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;resizable=1;spacing=0;whiteSpace=nowrap;overflow=visible;align=center;verticalAlign=middle;fontFamily=Helvetica;fontSize=20;fontStyle=1;fontColor=#7461a6;" value="request.json   +   sample-*.json     →     aggregate()     →     result.json">
+        <mxCell id="n51" parent="1" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;resizable=1;spacing=0;whiteSpace=nowrap;overflow=visible;align=center;verticalAlign=middle;fontFamily=Helvetica;fontSize=20;fontStyle=1;fontColor=#7461a6;" value="grade.json   +   ATIF    →    aggregate()    →    result.json">
           <mxGeometry x="598.0" y="590" width="544" height="36" as="geometry" />
         </mxCell>
         <mxCell edge="1" id="n52" parent="1" style="edgeStyle=none;rounded=0;html=0;strokeColor=#edf1f6;strokeWidth=1.6;endArrow=none;startArrow=none;startFill=1;endFill=1;endSize=5;startSize=5;dashed=0;">

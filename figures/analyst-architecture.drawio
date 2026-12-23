@@ -566,7 +566,7 @@
         <mxCell id="packet" parent="1" vertex="1" style="rounded=1;absoluteArcSize=1;arcSize=40;fillColor=#f4f1fe;strokeColor=#dcd5f3;strokeWidth=2;container=1;collapsible=0;recursiveResize=0;connectable=1;dashed=0;dashPattern=5 4;" value="">
           <mxGeometry x="72" y="663" width="552" height="238" as="geometry" />
         </mxCell>
-        <mxCell id="n23" parent="packet" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;resizable=1;spacing=0;whiteSpace=nowrap;overflow=visible;align=left;verticalAlign=middle;fontFamily=Helvetica;fontSize=20;fontStyle=1;fontColor=#7461a6;" value="B1    /    review.packet">
+        <mxCell id="n23" parent="packet" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;resizable=1;spacing=0;whiteSpace=nowrap;overflow=visible;align=left;verticalAlign=middle;fontFamily=Helvetica;fontSize=20;fontStyle=1;fontColor=#7461a6;" value="B1    /    pi_judge.build_task">
           <mxGeometry x="27" y="19" width="498" height="29" as="geometry" />
         </mxCell>
         <mxCell id="n24" parent="packet" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;resizable=1;spacing=0;whiteSpace=nowrap;overflow=visible;align=left;verticalAlign=middle;fontFamily=Helvetica;fontSize=30;fontStyle=1;fontColor=#283f58;" value="组装匿名材料">
@@ -575,7 +575,7 @@
         <mxCell id="n25" parent="packet" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;resizable=1;spacing=0;whiteSpace=nowrap;overflow=visible;align=left;verticalAlign=middle;fontFamily=Helvetica;fontSize=22;fontStyle=0;fontColor=#43596f;" value="题面、概率、短评和字段说明">
           <mxGeometry x="27" y="118" width="498" height="32" as="geometry" />
         </mxCell>
-        <mxCell id="n26" parent="packet" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;resizable=1;spacing=0;whiteSpace=nowrap;overflow=visible;align=left;verticalAlign=middle;fontFamily=Helvetica;fontSize=22;fontStyle=0;fontColor=#43596f;" value="双方参赛的对局及额外引用的对局">
+        <mxCell id="n26" parent="packet" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;resizable=1;spacing=0;whiteSpace=nowrap;overflow=visible;align=left;verticalAlign=middle;fontFamily=Helvetica;fontSize=22;fontStyle=0;fontColor=#43596f;" value="本题全部冻结对局，以只读文件提供">
           <mxGeometry x="27" y="151" width="498" height="32" as="geometry" />
         </mxCell>
         <mxCell id="n27" parent="packet" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;resizable=1;spacing=0;whiteSpace=nowrap;overflow=visible;align=left;verticalAlign=middle;fontFamily=Helvetica;fontSize=22;fontStyle=0;fontColor=#43596f;" value="排除模型身份、赛果、市场参考和轨迹">
@@ -584,19 +584,19 @@
         <mxCell id="judge" parent="1" vertex="1" style="rounded=1;absoluteArcSize=1;arcSize=40;fillColor=#f4f1fe;strokeColor=#dcd5f3;strokeWidth=2;container=1;collapsible=0;recursiveResize=0;connectable=1;dashed=0;dashPattern=5 4;" value="">
           <mxGeometry x="684" y="663" width="552" height="238" as="geometry" />
         </mxCell>
-        <mxCell id="n28" parent="judge" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;resizable=1;spacing=0;whiteSpace=nowrap;overflow=visible;align=left;verticalAlign=middle;fontFamily=Helvetica;fontSize=20;fontStyle=1;fontColor=#7461a6;" value="B2    /    当前实现   ·   review.vote">
+        <mxCell id="n28" parent="judge" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;resizable=1;spacing=0;whiteSpace=nowrap;overflow=visible;align=left;verticalAlign=middle;fontFamily=Helvetica;fontSize=20;fontStyle=1;fontColor=#7461a6;" value="B2    /    pi_judge.review_pi">
           <mxGeometry x="27" y="19" width="498" height="29" as="geometry" />
         </mxCell>
-        <mxCell id="n29" parent="judge" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;resizable=1;spacing=0;whiteSpace=nowrap;overflow=visible;align=left;verticalAlign=middle;fontFamily=Helvetica;fontSize=30;fontStyle=1;fontColor=#283f58;" value="裁判模型直接盲审">
+        <mxCell id="n29" parent="judge" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;resizable=1;spacing=0;whiteSpace=nowrap;overflow=visible;align=left;verticalAlign=middle;fontFamily=Helvetica;fontSize=30;fontStyle=1;fontColor=#283f58;" value="Pi 独立盲审三次">
           <mxGeometry x="27" y="60" width="498" height="41" as="geometry" />
         </mxCell>
-        <mxCell id="n30" parent="judge" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;resizable=1;spacing=0;whiteSpace=nowrap;overflow=visible;align=left;verticalAlign=middle;fontFamily=Helvetica;fontSize=22;fontStyle=0;fontColor=#43596f;" value="由模型阅读材料和本题五条评分标准">
+        <mxCell id="n30" parent="judge" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;resizable=1;spacing=0;whiteSpace=nowrap;overflow=visible;align=left;verticalAlign=middle;fontFamily=Helvetica;fontSize=22;fontStyle=0;fontColor=#43596f;" value="每票一个 Harbor Trial 和会话">
           <mxGeometry x="27" y="118" width="498" height="32" as="geometry" />
         </mxCell>
-        <mxCell id="n31" parent="judge" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;resizable=1;spacing=0;whiteSpace=nowrap;overflow=visible;align=left;verticalAlign=middle;fontFamily=Helvetica;fontSize=22;fontStyle=0;fontColor=#43596f;" value="DeepSeek 接口或 RewardKit LLMJudge">
+        <mxCell id="n31" parent="judge" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;resizable=1;spacing=0;whiteSpace=nowrap;overflow=visible;align=left;verticalAlign=middle;fontFamily=Helvetica;fontSize=22;fontStyle=0;fontColor=#43596f;" value="用 Python 按需查证和复算">
           <mxGeometry x="27" y="151" width="498" height="32" as="geometry" />
         </mxCell>
-        <mxCell id="n32" parent="judge" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;resizable=1;spacing=0;whiteSpace=nowrap;overflow=visible;align=left;verticalAlign=middle;fontFamily=Helvetica;fontSize=22;fontStyle=0;fontColor=#43596f;" value="独立评三次，每次逐条给出是非和理由">
+        <mxCell id="n32" parent="judge" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;resizable=1;spacing=0;whiteSpace=nowrap;overflow=visible;align=left;verticalAlign=middle;fontFamily=Helvetica;fontSize=22;fontStyle=0;fontColor=#43596f;" value="提交五项判定、简报引文与核验理由">
           <mxGeometry x="27" y="184" width="498" height="32" as="geometry" />
         </mxCell>
         <mxCell id="rubric" parent="1" vertex="1" style="rounded=1;absoluteArcSize=1;arcSize=40;fillColor=#f4f1fe;strokeColor=#dcd5f3;strokeWidth=2;container=1;collapsible=0;recursiveResize=0;connectable=1;dashed=0;dashPattern=5 4;" value="">
@@ -614,7 +614,7 @@
         <mxCell id="n36" parent="rubric" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;resizable=1;spacing=0;whiteSpace=nowrap;overflow=visible;align=left;verticalAlign=middle;fontFamily=Helvetica;fontSize=22;fontStyle=0;fontColor=#43596f;" value="引用不足两局，首项计零分">
           <mxGeometry x="27" y="151" width="498" height="32" as="geometry" />
         </mxCell>
-        <mxCell id="n37" parent="rubric" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;resizable=1;spacing=0;whiteSpace=nowrap;overflow=visible;align=left;verticalAlign=middle;fontFamily=Helvetica;fontSize=22;fontStyle=0;fontColor=#43596f;" value="保存各次评语、引用和逐项得分">
+        <mxCell id="n37" parent="rubric" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;resizable=1;spacing=0;whiteSpace=nowrap;overflow=visible;align=left;verticalAlign=middle;fontFamily=Helvetica;fontSize=22;fontStyle=0;fontColor=#43596f;" value="保存每票 ATIF、理由与逐项得分">
           <mxGeometry x="27" y="184" width="498" height="32" as="geometry" />
         </mxCell>
         <mxCell edge="1" id="n38" parent="1" style="edgeStyle=none;rounded=0;html=0;strokeColor=#93aabe;strokeWidth=3;endArrow=block;startArrow=none;startFill=1;endFill=1;endSize=5;startSize=5;dashed=0;exitX=1.000000;exitY=0.500000;exitPerimeter=0;entryX=0.000000;entryY=0.500000;entryPerimeter=0;" source="truth" target="verify">
@@ -644,16 +644,16 @@
         <mxCell id="future" parent="1" vertex="1" style="rounded=1;absoluteArcSize=1;arcSize=40;fillColor=#f4f7fa;strokeColor=#dbe4ed;strokeWidth=2;container=1;collapsible=0;recursiveResize=0;connectable=1;dashed=1;dashPattern=5 4;" value="">
           <mxGeometry x="72" y="953" width="1776" height="128" as="geometry" />
         </mxCell>
-        <mxCell id="n44" parent="future" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;resizable=1;spacing=0;whiteSpace=nowrap;overflow=visible;align=left;verticalAlign=middle;fontFamily=Helvetica;fontSize=24;fontStyle=1;fontColor=#637991;" value="可选扩展   /   尚未接入">
+        <mxCell id="n44" parent="future" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;resizable=1;spacing=0;whiteSpace=nowrap;overflow=visible;align=left;verticalAlign=middle;fontFamily=Helvetica;fontSize=24;fontStyle=1;fontColor=#637991;" value="兼容模式   /   --judge-harness direct">
           <mxGeometry x="29" y="18" width="480" height="38" as="geometry" />
         </mxCell>
-        <mxCell id="n45" parent="future" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;resizable=1;spacing=0;whiteSpace=nowrap;overflow=visible;align=left;verticalAlign=middle;fontFamily=Helvetica;fontSize=29;fontStyle=1;fontColor=#283f58;" value="RewardKit AgentJudge">
+        <mxCell id="n45" parent="future" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;resizable=1;spacing=0;whiteSpace=nowrap;overflow=visible;align=left;verticalAlign=middle;fontFamily=Helvetica;fontSize=29;fontStyle=1;fontColor=#283f58;" value="旧版直连裁判">
           <mxGeometry x="29" y="60" width="480" height="44" as="geometry" />
         </mxCell>
-        <mxCell id="n46" parent="future" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;resizable=1;spacing=0;whiteSpace=nowrap;overflow=visible;align=left;verticalAlign=middle;fontFamily=Helvetica;fontSize=23;fontStyle=0;fontColor=#43596f;" value="可让 Codex 或 Claude Code 在单独的评审容器中按需查阅本题材料，运行脚本复算证据。">
+        <mxCell id="n46" parent="future" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;resizable=1;spacing=0;whiteSpace=nowrap;overflow=visible;align=left;verticalAlign=middle;fontFamily=Helvetica;fontSize=23;fontStyle=0;fontColor=#43596f;" value="直连模式使用筛选后的对局，历史结果保留在 reviews/，可单独查看。">
           <mxGeometry x="518" y="17" width="1220" height="44" as="geometry" />
         </mxCell>
-        <mxCell id="n47" parent="future" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;resizable=1;spacing=0;whiteSpace=nowrap;overflow=visible;align=left;verticalAlign=middle;fontFamily=Helvetica;fontSize=23;fontStyle=0;fontColor=#43596f;" value="若采用这条路径，只替换 B2。每次评审独立运行，沿用现有评分标准和计票规则。">
+        <mxCell id="n47" parent="future" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;resizable=1;spacing=0;whiteSpace=nowrap;overflow=visible;align=left;verticalAlign=middle;fontFamily=Helvetica;fontSize=23;fontStyle=0;fontColor=#43596f;" value="Pi 评审单独保存在 reviews-pi/，未通过格式和引文检查的票可单独重跑。">
           <mxGeometry x="518" y="60" width="1220" height="44" as="geometry" />
         </mxCell>
         <mxCell edge="1" id="n48" parent="1" style="edgeStyle=none;rounded=0;html=0;strokeColor=#93aabe;strokeWidth=3;endArrow=none;startArrow=none;startFill=1;endFill=1;endSize=5;startSize=5;dashed=1;exitX=0.500000;exitY=1.000000;exitPerimeter=0;entryX=0.500000;entryY=0.000000;entryPerimeter=0;" source="judge" target="future">
@@ -668,7 +668,7 @@
         <mxCell id="n50" parent="1" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;resizable=1;spacing=0;whiteSpace=nowrap;overflow=visible;align=left;verticalAlign=middle;fontFamily=Helvetica;fontSize=21;fontStyle=0;fontColor=#637991;" value="Worlds Classics 共 24 题。21 题要求短评，8 题有市场参考。汇总时逐项标明覆盖面。">
           <mxGeometry x="72" y="1138" width="1090" height="32" as="geometry" />
         </mxCell>
-        <mxCell id="n51" parent="1" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;resizable=1;spacing=0;whiteSpace=nowrap;overflow=visible;align=right;verticalAlign=middle;fontFamily=Menlo;fontSize=20;fontStyle=0;fontColor=#637991;" value="forecasting/offline/{jobs,scoring,review,report}.py">
+        <mxCell id="n51" parent="1" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;resizable=1;spacing=0;whiteSpace=nowrap;overflow=visible;align=right;verticalAlign=middle;fontFamily=Menlo;fontSize=20;fontStyle=0;fontColor=#637991;" value="forecasting/offline/{scoring,pi_judge,review}.py">
           <mxGeometry x="1160" y="1138" width="688" height="32" as="geometry" />
         </mxCell>
       </root>

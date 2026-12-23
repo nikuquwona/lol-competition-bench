@@ -33,11 +33,25 @@ uv pip install --python .venv/bin/python harbor==0.25.0 harbor-rewardkit==0.2.4
 
 - `dashboard.html` 看各组交卷率和单题预测。用 `--compare` 合并相同题集的运行，可按指标切换到各组共同完成的题。
 - `ATIF.html` 回放选手的操作与工具返回。MiniMax Code 和 dsh 的轨迹由本项目从原生事件转换，页面标明来源。
-- `Judge.html` 查看 DeepSeek 盲审的三次独立调用，包括实际输入、逐项判定、理由和用量。旧记录缺失的内容不补造。
+- `Judge.html` 回放 Pi 裁判每票的工具调用、返回值、简报原文和逐项判定。
 
 三个页面都可离线打开。分享前检查题目资料、裁判提示和模型输出。网关原始日志单独保留在本地。
 
 默认封存要求所有题都交回有效答卷。若有失败，确认整批已结束后可运行 `./bench offline seal --record-failures --store <原目录>`。失败题保留在看板中，不计分。
+
+## 用 Pi 盲审
+
+指定 `--judge` 才启动裁判，默认 Harness 是 Pi。同一模型独立评三次，每票一个 Harbor Trial。裁判可按需查询本题全部冻结对局，用 Python 复算统计。每项必须逐字引用简报，格式或引文不符时保留失败记录，重跑只补缺票。
+
+```sh
+# 已封存经典题并设置 OPENROUTER_API_KEY，先试一题
+./bench offline review --store .work/classics-uniform --judge-case w2025-sf1-gen-kt-series \
+  --judge openrouter/z-ai/glm-5.3:free
+```
+
+Pi 接入 OpenRouter 时只允许指定 `:free` 模型，串行运行，无付费回退。一次投票可能请求多次，受[免费额度](https://openrouter.ai/docs/api/reference/limits)限制。
+
+Pi 的记录在 `reviews-pi/`。只要对比组中有一组启用了 Pi，整张看板就只展示 Pi 的盲审分。旧版 `reviews/` 保留，可用 `--judge-harness direct` 查看或续评。
 
 ## 等赛果再结算
 
@@ -66,7 +80,7 @@ uv pip install --python .venv/bin/python harbor==0.25.0 harbor-rewardkit==0.2.4
 
 历史搜索曾让 Agent 看见赛后更新的内容。HLE 与 T1 排名、AL 晋级两题中，模型明确排除了已泄露答案，最后都选了相反结果。主动避嫌仍不能消除污染。[旧版记录与在线搜索协议](https://github.com/nikuquwona/lol-competition-bench/blob/db3072bb51de1a037eaad991bca8dacaead64224/README.md)保留在 `./bench forecasting` 对应版本。
 
-每题开启新的 Harbor Trial 和会话，按需读取本题的冻结资料。同场比赛的不同题也互相隔离。[并行隔离测试](tests/harbor_isolation_smoke.py)用真实 Codex CLI 和模拟模型核对两个容器里的文件及提示。市场价格、目标赛果和评审细则不进作答环境。裁判直接读取题目、相关证据和匿名交付物。Harbor 支持的 [AgentJudge](https://docs.harborframework.com/rewardkit/judge-criteria) 尚未接入。
+每题开启新的 Harbor Trial 和会话，按需读取本题的冻结资料。同场比赛的不同题也互相隔离。[并行隔离测试](tests/harbor_isolation_smoke.py)用真实 Codex CLI 和模拟模型核对两个容器里的文件及提示。市场价格、目标赛果和评审细则不进作答环境。独立裁判通过 [Harbor Pi 适配器](forecasting/offline/pi_judge.py) 读取匿名答卷，看不到选手身份、执行轨迹、赛果或市场参考。
 
 [ATIF](https://github.com/harbor-framework/harbor/blob/main/rfcs/0001-trajectory-format.md) 记录适配器保留的步骤。`reasoning_content` 可为空，看板不展示该字段。核对模型实际输入时，查看私有的 `wire/<题号>/model-context.jsonl`。它记录网关处理后的请求体和响应体，可能因大小限制截断。
 
