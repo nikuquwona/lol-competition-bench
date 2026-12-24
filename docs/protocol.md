@@ -17,7 +17,7 @@ Set `DEEPSEEK_API_KEY` in your environment to run a DeepSeek Flash analyst on [W
   --agent codex --model deepseek-flash --record-failures
 ```
 
-Harbor allows 3,600 seconds per analyst trial or Pi review vote and 30 seconds for the separate rule verifier. The gateway places no limit on the number of model calls. Provider limits and charges still apply. The December leaderboard used the earlier 600-second timeout and 40-call cap.
+Harbor allows 3,600 seconds per analyst trial or Pi review vote and 30 seconds for the separate rule verifier. The gateway places no limit on the number of model calls. Provider limits and charges still apply.
 
 Open `dashboard.html` for scores and `ATIF.html` for analyst actions in the store. After a review, `Judge.html` shows the judge’s calls. The HTML files work offline.
 
@@ -63,7 +63,13 @@ The [Gateway accounting code](../forecasting/offline/usage.py) counts a complete
 
 When a failed trial has an HTTP 402 in its local gateway journal, the dashboard labels the billing interruption separately. No provider error text or credentials enter the report. Archived stores without journals retain the original failure type.
 
-For the 23–24 December comparison, we kept 109 original trials and reran 35 interrupted by HTTP 402. Docker stopped during recovery, so we reran those 13 interrupted trials one at a time. We used the original frozen inputs throughout. The published CSVs contain one final attempt per harness and question. They exclude usage from superseded attempts. We kept timeouts, invalid submissions and call-limit failures unscored.
+The [first comparison](https://github.com/nikuquwona/lol-competition-bench/blob/53dad96c9f9c1924eeaeea742058f786e90cd81f/README.md#leaderboard) kept 109 original trials and reran 35 interrupted by HTTP 402. A Docker interruption required another 13 retries during recovery. The resulting 144 trials used a 600-second timeout and a 40-call gateway cap. MiniMax Code, dsh and Kimi Code submitted 24 answers each. Pi submitted 23, Claude Code and Codex 17 each.
+
+Two of the 15 failed runs had already written valid probabilities and nonempty briefs. Both were Claude Code predictions for T1 vs Top Esports, one in each year. [Sealing](../forecasting/offline/jobs.py) records a Harbor exception before it checks the files, so those two trials failed even though they had answers on disk. The remaining 13 had no prediction file. The table consistently uses the replacement for all 15.
+
+On 24 December we kept those 129 valid answers and reran each of the 15 failures once, serially, using the same frozen evidence, questions and grading policy. The retries used the current 3,600-second timeout and no gateway call cap. All 15 passed validation and 13 picked the winner. The [usage table](usage.csv) marks these rows with `rerun=1`. The dashboard links each replacement to its case. Scores and efficiency count only the final attempt per pair. The 15 superseded failures consumed 600 turns and 33,096,074 tokens. The replacements used 504 turns and 26,888,664 tokens, including cached input.
+
+Four retries exceeded 40 calls. In three, the first successful prediction write came after call 40. All 15 finished within 600 seconds. Repeating only failures mixes two execution policies and gives some pairs a second sample. This run cannot isolate the effect of either limit.
 
 The [December run](https://github.com/nikuquwona/lol-competition-bench/tree/61838f6be7c80239fdd42336797a65ae3dac3468/datasets/offline/worlds-classics) used the v2 frozen inputs. We later clarified two private rubric examples about Swiss win rates and champion rotations. Neither change affected any analyst packet or rule-based score. Use that revision to reproduce the complete original freeze, including its private rubrics.
 

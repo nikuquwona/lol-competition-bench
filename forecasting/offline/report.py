@@ -156,6 +156,8 @@ def collect(root, judge_harness=None):
                           winner=(result.get("outcome") or {}).get("answer"),
                           rewards=result.get("rewards", {}), trace=trace_view(trial),
                           calls=receipt.get("calls", 0), usage=usage))
+        if key in manifest.get("replaced_failures", ()):
+            cases[-1]["rerun"] = True
     metrics = {}
     for field in ["accuracy", "brier_reward", "hybrid_log", "rubric"]:
         values = [(c["review"] or {}).get(field) if field == "rubric" else c["rewards"].get(field) for c in cases]

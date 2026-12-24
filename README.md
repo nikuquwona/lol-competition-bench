@@ -32,26 +32,26 @@ The [offline dashboard](docs/protocol.md#compare-runs) lets you sort by any metr
 
 **DeepSeek Flash · Worlds Classics v2 · 23–24 December 2026 · Rule scores only**
 
-Six harnesses attempted 24 questions each. **129 of 144 attempts produced valid answers.** All 15 unsuccessful attempts reached the 40-call limit in effect for that run. We [retried infrastructure interruptions](docs/protocol.md#reading-the-efficiency-scores) and kept every analyst failure in the submission counts.
+**All six harnesses now have scores on the same 24 questions.** We kept 129 valid answers and reran the 15 failures once each with a longer timeout and no gateway call cap. The table measures the quality and efficiency of the final answers. See [first-pass coverage and retry costs](docs/protocol.md#reading-the-efficiency-scores) for reliability.
 
-**12 questions from 10 series** had valid answers from all six harnesses. We compare correct picks, Brier Reward and both efficiency metrics on those 12 questions. Only four also had a market reference for Hybrid Log. Higher is better in every column.
+Hybrid Log covers the eight questions with a market reference. Every other column covers all 24. Higher is better.
 
 | Harness | Submitted | Correct | Brier Reward | Hybrid Log | Per 1M tokens | Per 10 turns |
 |---|---:|---:|---:|---:|---:|---:|
-| Pi | 23/24 | 10/12 | 0.8336 | −0.6277 | 1.3331 | 0.4426 |
-| MiniMax Code | 24/24 | 10/12 | 0.8264 | −0.6177 | 1.0196 | 0.4408 |
-| Claude Code | 17/24 | 10/12 | 0.8127 | −0.6716 | 0.5443 | 0.2672 |
-| dsh | 24/24 | 10/12 | 0.8023 | −0.6871 | 0.9453 | 0.3898 |
-| Kimi Code | 24/24 | 9/12 | 0.7976 | −0.6738 | 0.8259 | 0.3443 |
-| Codex | 17/24 | 8/12 | 0.7971 | −0.6639 | 0.4889 | 0.2679 |
+| MiniMax Code | 24/24 | 21/24 | 0.8386 | −0.5784 | 0.9680 | 0.4375 |
+| Pi | 24/24 | 19/24 | 0.8270 | −0.6224 | 1.1987 | 0.4144 |
+| dsh | 24/24 | 20/24 | 0.8264 | −0.6328 | 0.9224 | 0.3785 |
+| Claude Code | 24/24 | 20/24 | 0.8145 | −0.6211 | 0.5037 | 0.2519 |
+| Codex | 24/24 | 18/24 | 0.8090 | −0.6182 | 0.4663 | 0.2620 |
+| Kimi Code | 24/24 | 19/24 | 0.8081 | −0.6514 | 0.7983 | 0.3390 |
 
-[Forecasts](docs/forecasts.csv) give the first option’s probability. A blank means no valid answer. [Usage](docs/usage.csv) lists the status, tokens and turns for each attempt. Efficiency divides total Brier Reward by usage on the same questions. The [v1 leaderboard](https://github.com/nikuquwona/lol-competition-bench/blob/31c805d2fec6421ce6391ef2e5b7a35d79e958d9/README.md#leaderboard) used a different evidence packet.
+[Forecasts](docs/forecasts.csv) give the probability of the first option. [Usage](docs/usage.csv) identifies each rerun and lists token and turn counts. Efficiency divides total Brier Reward by total usage. The [v1 leaderboard](https://github.com/nikuquwona/lol-competition-bench/blob/31c805d2fec6421ce6391ef2e5b7a35d79e958d9/README.md#leaderboard) used different evidence.
 
 ## What surprised us
 
-- **All six missed the length of the final.** They gave KT–T1 a 35–45% chance of going five games. It went five. Five of the six correctly picked KT in Game 3.
-- **One upset can change the leader.** Pi gave KT a 58% chance to beat Gen.G in the semifinal. Claude Code gave KT 32%. KT won. Leave that series out and Claude Code takes the Brier lead. Pi stays first in eight of ten such checks.
-- **The comparison set matters.** Pi led on the 12 shared questions, using about 625,000 tokens per answer including cached input. Of the three harnesses that finished all 24, MiniMax Code had the highest Brier Reward (0.8386) and picked 21 correctly.
+- **The missing questions changed the winner.** Pi led on the original 12 shared questions. On the other 12, MiniMax Code picked 11 correctly and Pi picked nine. MiniMax Code kept the Brier lead in all 14 checks where we dropped one series at a time. Pi earned the most reward per token.
+- **The same facts led to opposite picks.** Before [Gen.G vs KT, Game 3](datasets/offline/worlds-classics/questions/w2025-sf1-gen-kt-game3.question.json), KT was 8–1 on the patch. MiniMax Code favored KT at 55% on current form. Pi gave KT 40%, emphasizing Gen.G’s head-to-head record and Game 2 adjustments. KT won.
+- **The harnesses shared two blind spots.** All six backed Gen.G at 67–74% in Game 3 against HLE. HLE won. They also gave the KT–T1 final just a 35–45% chance of going five games. It went five.
 
 ### Can the judge catch a bad argument?
 

@@ -81,6 +81,14 @@ function categoryFilter(){
     .filter(([, ,count])=>count>0).map(([k,label,count])=>[k,label+' · '+count+' 题']);
   return items.length>2?select('category','按题型比较',items,state.category):'';
 }
+function reruns(scope){
+  const rows=runs.flatMap((r,j)=>scope.filter(({i})=>r.cases[i].rerun).map(({i})=>({r,j,i,c:r.cases[i]})));
+  if(!rows.length)return '';
+  const items=rows.map(({r,j,i,c})=>`<button data-case="${i}" data-compare="${j}">
+    <b>${esc(toolName(r))}</b><span>${esc(matchName(c))}</span>
+    <span class="muted">${count(c.calls)} 次请求</span>${status(c)}${icon('right',14)}</button>`).join('');
+  return `<details class="panel reruns"><summary>补跑记录 · ${rows.length} 份　<span class="muted">仅计入补跑后的成绩与用量</span></summary>${items}</details>`;
+}
 function overview(){
   const r=run(), all=r.cases.map((c,i)=>({c,i})).filter(x=>!state.category||x.c.category===state.category);
   const matches=all.filter(x=>duel(x.c)), multi=all.filter(x=>!duel(x.c));
@@ -101,6 +109,7 @@ function overview(){
     </div>
     ${interrupted?`<p class="billingNote">当前范围有 ${interrupted} 次作答遇到模型服务计费中断（HTTP 402）。这些记录不计分，交卷数受影响。</p>`:''}
     ${leaderboard()}
+    ${reruns(all)}
     <div class="row heading"><h2>逐题预测</h2>${agentSelect()}</div>
     <div class="panels ${matches.length&&multi.length?'both':''}">${matchCards}${fieldsMulti}</div>
     <div class="foot">${classics?"同一场比赛的多道题彼此相关，汇总按题平均。":""}首选概率以亮色显示。并列命中按选项数平分，缺失参考的题目不计 Hybrid Log。</div></div>`;
@@ -113,7 +122,7 @@ function toolbar(c){
   const controls=select('question','选择题目',run().cases.map((x,i)=>{
     const n=state.page==='judge'?disagreements(x.review).filter(Boolean).length:0;
     const suffix=state.page==='judge'&&x.review?' · 已盲审':'';
-    return [i,matchName(x)+(n?' · '+n+' 项有分歧':suffix)];
+    return [i,matchName(x)+(x.rerun?' · 补跑':'')+(n?' · '+n+' 项有分歧':suffix)];
   }),state.q)+agentSelect();
   return `<div class="toolbar row"><div class="crumb"><a href="#overview">${esc(event)}</a>${icon('right',14)}<h1>${esc(matchName(c))}</h1>${status(c)}</div><div class="controls">${controls}</div></div>`;
 }

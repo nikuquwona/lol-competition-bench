@@ -152,6 +152,19 @@ class FiveTasks(unittest.TestCase):
             write_once(target / "result.json", dict(task_name=task.name, finished_at="2026-12-02T01:00:00Z",
                                                     verifier_result={"rewards": result}))
 
+    def test_report_marks_only_replaced_attempts(self):
+        self.fake_trials()
+        path = self.root / "manifest.json"
+        manifest = load(path)
+        key = next(iter(manifest["items"]))
+        manifest["replaced_failures"] = [key]
+        path.write_text(json.dumps(manifest))
+        jobs.seal(self.root)
+        report(self.root)
+        cases = load(self.root / "summary.json")[0]["cases"]
+        self.assertEqual([case["id"] for case in cases if case.get("rerun")], [key])
+        self.assertEqual(len(cases), len(manifest["items"]))
+
     def test_pending_partial_then_full_regrade(self):
         self.fake_trials()
         jobs.seal(self.root)
