@@ -32,7 +32,7 @@ The [offline dashboard](docs/protocol.md#compare-runs) lets you sort by any metr
 
 **DeepSeek Flash · Worlds Classics v2 · 23–24 December 2026 · Rule scores only**
 
-Six harnesses attempted 24 questions each. **129 of 144 attempts produced valid answers.** All 15 unsuccessful attempts used the full 40 model calls. We [retried infrastructure interruptions](docs/protocol.md#reading-the-efficiency-scores) and kept every analyst failure in the submission counts.
+Six harnesses attempted 24 questions each. **129 of 144 attempts produced valid answers.** All 15 unsuccessful attempts reached the 40-call limit in effect for that run. We [retried infrastructure interruptions](docs/protocol.md#reading-the-efficiency-scores) and kept every analyst failure in the submission counts.
 
 **12 questions from 10 series** had valid answers from all six harnesses. We compare correct picks, Brier Reward and both efficiency metrics on those 12 questions. Only four also had a market reference for Hybrid Log. Higher is better in every column.
 

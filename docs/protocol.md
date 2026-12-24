@@ -17,6 +17,8 @@ Set `DEEPSEEK_API_KEY` in your environment to run a DeepSeek Flash analyst on [W
   --agent codex --model deepseek-flash --record-failures
 ```
 
+Harbor allows 3,600 seconds per analyst trial or Pi review vote and 30 seconds for the separate rule verifier. The gateway places no limit on the number of model calls. Provider limits and charges still apply. The December leaderboard used the earlier 600-second timeout and 40-call cap.
+
 Open `dashboard.html` for scores and `ATIF.html` for analyst actions in the store. After a review, `Judge.html` shows the judge’s calls. The HTML files work offline.
 
 ## Compare runs

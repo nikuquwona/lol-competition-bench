@@ -7,7 +7,6 @@ import re
 import urllib.error
 import urllib.request
 import socketserver
-import threading
 from http.server import BaseHTTPRequestHandler
 from pathlib import Path
 
@@ -40,7 +39,6 @@ REMOTE_TYPES = {
     "item_reference",
 }
 MAX_BODY = 4 * 1024 * 1024
-MAX_CALLS = 40
 
 
 def validate(data, model):
@@ -168,10 +166,6 @@ class Handler(BaseHTTPRequestHandler):
                 )  # Codex tracing hints have no inference semantics.
             validate(body, self.server.model)
             clock_changes = normalize_context(body)
-            with self.server.lock:
-                if self.server.remaining <= 0:
-                    return self.send_error(429)
-                self.server.remaining -= 1
         except (ValueError, TypeError, AttributeError, RecursionError) as e:
             if self.server.fixture:
                 print("Denied:", str(e)[:100], flush=True)
@@ -303,8 +297,6 @@ if __name__ == "__main__":
     server.model = model
     server.fixture = mode == "fixture"
     server.openrouter_free = mode == "openrouter-free"
-    server.remaining = MAX_CALLS
-    server.lock = threading.Lock()
     with server, WireLog(Path(DOCKER_DIR) / FILENAME, secrets=(os.environ.get(slot) if slot else None,)) as wire:
         server.wire = wire
         signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))

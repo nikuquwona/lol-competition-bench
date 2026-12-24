@@ -7,7 +7,6 @@ from pathlib import Path
 import subprocess
 import tempfile
 
-from forecasting.gateway.relay import MAX_CALLS
 from forecasting.core import load, now, write_once, stamp, settle
 from forecasting.native import AGENTS, adapter_args, ROOT
 from forecasting.offline.dataset import freeze, build_task, hashes, digest
@@ -145,9 +144,6 @@ def seal(root, *, record_failures=False):
             info["usage"] = measure(root / "wire" / key / "model-context.jsonl")
         if failure:
             info["failure"] = failure
-            message = (data.get("exception_info") or {}).get("exception_message") or ""
-            if info.get("calls") == MAX_CALLS and "429" in message:
-                info["call_limit"] = MAX_CALLS
         end = stamp(data["finished_at"])
         before = stamp(q["as_of"]) <= stamp(data["started_at"]) <= end < stamp(q["cutoff"])
         receipts[key] = dict(trial=path.name, submitted_at=data["finished_at"], before_cutoff=before,

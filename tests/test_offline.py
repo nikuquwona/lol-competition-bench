@@ -78,6 +78,8 @@ class FiveTasks(unittest.TestCase):
         for key in manifest["items"]:
             task = self.root / "tasks" / key
             cfg = tomllib.loads((task / "task.toml").read_text())
+            self.assertEqual(cfg["agent"]["timeout_sec"], 3600)
+            self.assertEqual(cfg["verifier"]["timeout_sec"], 30)
             self.assertEqual(cfg["verifier"]["environment_mode"], "separate")
             self.assertNotIn("mcp_servers", cfg["environment"])
             count += int("/app/brief.md" in cfg["artifacts"])
@@ -186,6 +188,7 @@ class FiveTasks(unittest.TestCase):
         app = self.root / "jobs/forecast" / key / "artifacts/app"
         task = self.tmp / "vote"
         pi_judge.build_task(task, bundle, app, "Review", "mock", "fixture")
+        self.assertEqual(tomllib.loads((task / "task.toml").read_text())["agent"]["timeout_sec"], 3600)
         payload = "".join(p.read_text() for p in (task / "environment/data").iterdir())
         for hidden in ["deepseek", "polymarket", "reference.json", "trajectory", "outcome.json", "observed_at"]:
             self.assertNotIn(hidden, payload)

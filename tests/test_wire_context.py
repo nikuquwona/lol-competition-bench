@@ -76,8 +76,6 @@ class WireTests(unittest.TestCase):
         handler.server = SimpleNamespace(
             model=payload["model"],
             wire=log,
-            remaining=40,
-            lock=threading.Lock(),
             fixture=fixture,
             openrouter_free=router,
         )
@@ -331,6 +329,17 @@ class WireTests(unittest.TestCase):
         self.assertEqual(decoded(res), h.wfile.getvalue())
         self.assertIn(b"function_call", decoded(res))
         self.assertEqual(res["status"], 200)
+
+    def test_one_trial_can_continue_past_forty_model_calls(self):
+        payload = {"model": "deepseek-flash", "input": [{"type": "function_call_output", "output": "ok"}]}
+        with WireLog(self.path) as log:
+            h = self.handler(log, payload, fixture=True)
+            for _ in range(41):
+                h.rfile.seek(0)
+                h.do_POST()
+            h.send_error.assert_not_called()
+        responses = [r for r in read_rows(self.path) if r["type"] == "response"]
+        self.assertEqual([r["status"] for r in responses], [200] * 41)
 
     def test_gateway_rejects_remote_actions(self):
         model = "deepseek-flash"
