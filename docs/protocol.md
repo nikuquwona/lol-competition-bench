@@ -2,7 +2,7 @@
 
 ## Quick start
 
-Install Python 3.12+, uv and Docker Compose. Use a new store for each run. The [five-task pilot](../datasets/offline/worlds-2026/) needs no API key and uses uniform probabilities to test the pipeline.
+Install Python 3.12+, uv and Docker Compose. Use a new store for each run. The CLI runs one Harbor trial at a time by default, including during review and settlement. Set `--workers` to a larger number to opt into concurrency. The [five-task pilot](../datasets/offline/worlds-2026/) needs no API key and uses uniform probabilities to test the pipeline.
 
 ```sh
 uv venv --python 3.12
@@ -14,7 +14,7 @@ Set `DEEPSEEK_API_KEY` in your environment to run a DeepSeek Flash analyst on [W
 
 ```sh
 ./bench run --source datasets/offline/worlds-classics --store .work/codex \
-  --agent codex --model deepseek-flash --workers 3 --record-failures
+  --agent codex --model deepseek-flash --record-failures
 ```
 
 Open `dashboard.html` for scores and `ATIF.html` for analyst actions in the store. After a review, `Judge.html` shows the judge’s calls. The HTML files work offline.
@@ -60,6 +60,8 @@ For each efficiency metric, the reward and usage totals cover the same settled a
 The [Gateway accounting code](../forecasting/offline/usage.py) counts a completed successful inference as one turn, including a final response with no tools. Several tool calls in that response still count as one turn. It includes cached input tokens once and reasoning tokens already counted in the output. For Pi and Codex, a truncated gateway capture can be reconciled with the hash-checked ATIF trace. The number of calls, every readable input and output count, and both ATIF totals must agree. At least one complete call is required. The `atif_turns` column counts the calls recovered this way. All other missing counts leave that question’s token total unavailable. Failed trials are visible and may cost money, but have no reward and are excluded from both efficiency ratios. Token counts use no cache discount or price weighting.
 
 When a failed trial has an HTTP 402 in its local gateway journal, the dashboard labels the billing interruption separately. No provider error text or credentials enter the report. Archived stores without journals retain the original failure type.
+
+For the 23–24 December comparison, we kept 109 original trials and reran 35 interrupted by HTTP 402. Docker stopped during recovery, so we reran those 13 interrupted trials one at a time. We used the original frozen inputs throughout. The published CSVs contain one final attempt per harness and question. They exclude usage from superseded attempts. We kept timeouts, invalid submissions and call-limit failures unscored.
 
 The [December run](https://github.com/nikuquwona/lol-competition-bench/tree/61838f6be7c80239fdd42336797a65ae3dac3468/datasets/offline/worlds-classics) used the v2 frozen inputs. We later clarified two private rubric examples about Swiss win rates and champion rotations. Neither change affected any analyst packet or rule-based score. Use that revision to reproduce the complete original freeze, including its private rubrics.
 

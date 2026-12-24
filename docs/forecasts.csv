@@ -10,16 +10,16 @@ w2025-q1-gen-hle-series,Gen.G,Hanwha Life Esports,Gen.G,0.76,0.74,0.69,0.72,0.71
 w2025-q1-gen-hle-game3,Gen.G,Hanwha Life Esports,Hanwha Life Esports,0.67,0.72,0.74,0.72,0.68,
 w2025-q2-cfo-kt-series,CTBC Flying Oyster,KT Rolster,KT Rolster,,0.25,,0.42,0.44,0.33
 w2025-q2-cfo-kt-game3,CTBC Flying Oyster,KT Rolster,KT Rolster,0.27,0.25,0.3,0.24,0.24,
-w2025-q3-g2-tes-series,G2 Esports,Top Esports,Top Esports,0.52,0.3,,0.2,0.43,
-w2025-q3-g2-tes-game3,G2 Esports,Top Esports,Top Esports,0.48,0.44,,0.37,0.44,
-w2025-q4-al-t1-series,Anyone's Legend,T1,T1,0.44,0.45,,,0.48,
-w2025-q4-al-t1-game3,Anyone's Legend,T1,Anyone's Legend,0.47,0.55,,,0.52,
-w2025-sf1-gen-kt-series,Gen.G,KT Rolster,KT Rolster,0.42,0.47,,,0.6,
-w2025-sf1-gen-kt-game3,Gen.G,KT Rolster,KT Rolster,0.6,0.45,,,0.42,
-w2025-sf1-gen-kt-distance,打满五局,不足五局,不足五局,0.35,0.35,,,0.33,
-w2025-sf2-t1-tes-series,T1,Top Esports,T1,,,,,,
-w2025-sf2-t1-tes-game3,T1,Top Esports,T1,,0.74,,,,
-w2025-sf2-t1-tes-distance,打满五局,不足五局,不足五局,,0.36,,,0.4,
+w2025-q3-g2-tes-series,G2 Esports,Top Esports,Top Esports,0.52,0.3,,0.2,0.43,0.4
+w2025-q3-g2-tes-game3,G2 Esports,Top Esports,Top Esports,0.48,0.44,0.42,0.37,0.44,
+w2025-q4-al-t1-series,Anyone's Legend,T1,T1,0.44,0.45,0.44,0.46,0.48,0.45
+w2025-q4-al-t1-game3,Anyone's Legend,T1,Anyone's Legend,0.47,0.55,0.55,0.53,0.52,0.47
+w2025-sf1-gen-kt-series,Gen.G,KT Rolster,KT Rolster,0.42,0.47,0.68,0.7,0.6,0.68
+w2025-sf1-gen-kt-game3,Gen.G,KT Rolster,KT Rolster,0.6,0.45,0.62,0.35,0.42,
+w2025-sf1-gen-kt-distance,打满五局,不足五局,不足五局,0.35,0.35,,0.35,0.33,0.35
+w2025-sf2-t1-tes-series,T1,Top Esports,T1,0.66,0.64,,0.72,0.74,
+w2025-sf2-t1-tes-game3,T1,Top Esports,T1,0.7,0.74,0.73,0.67,0.75,0.72
+w2025-sf2-t1-tes-distance,打满五局,不足五局,不足五局,0.26,0.36,,0.38,0.4,
 w2025-f-kt-t1-series,KT Rolster,T1,T1,0.45,0.44,,0.57,0.6,0.44
 w2025-f-kt-t1-game3,KT Rolster,T1,KT Rolster,0.61,0.54,0.56,0.6,0.55,0.47
 w2025-f-kt-t1-distance,打满五局,不足五局,打满五局,0.39,0.45,0.4,0.36,0.35,0.4

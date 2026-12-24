@@ -21,7 +21,8 @@ def main():
                    help="Select Pi or archived direct reviews when rendering reports.")
     p.add_argument("--judge-case", help="Review just this question ID with Pi (three independent trials)")
     p.add_argument("--compare", type=Path, action="append", default=[])
-    p.add_argument("--workers", type=int, default=3)
+    p.add_argument("--workers", type=int, default=1,
+                   help="Concurrent Harbor trials per stage (default: %(default)s)")
     p.add_argument("--record-failures", action="store_true",
                    help="Keep terminal errors and invalid answers as unscored cases")
     args = p.parse_args()
